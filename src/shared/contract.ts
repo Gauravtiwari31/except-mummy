@@ -110,6 +110,10 @@ export interface WaveRequest {
 	/** Short descriptions such as "StreamBuddy: MUMMY'S CURSE, Season 2". At most 8 of each. */
 	gotIn: string[];
 	blocked: string[];
+	/** The rule he read last time, so he can tease the player about the change. Missing in wave 2. */
+	lastRule?: string;
+	/** What this player falls for, from earlier shifts: "cricket got in 4 times". At most 3. */
+	habits?: string[];
 }
 export interface WaveReply {
 	source: Source;
