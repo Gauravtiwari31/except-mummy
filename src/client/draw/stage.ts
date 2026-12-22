@@ -583,7 +583,7 @@ export class Stage {
 		const { ping, state, t } = actor;
 		const limits = [layout.room.left, layout.room.left + layout.room.w / layout.room.scale] as const;
 		if (state === "intruding") {
-			drawTag(pen, ping.reveal, actor.x + 40, actor.y - 132, clamp(t / 0.2) * clamp((2.4 - t) / 0.12), INK.cream, limits);
+			drawTag(pen, ping.reveal, actor.x + 40, actor.y - 160, clamp(t / 0.2) * clamp((2.4 - t) / 0.12), INK.cream, limits);
 		}
 		if (state === "leaving") {
 			drawBubble(pen, {

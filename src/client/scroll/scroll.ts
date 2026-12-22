@@ -18,7 +18,7 @@ const CLASHES = [
 	[INK.indigo, INK.gold],
 	[INK.cream, INK.red],
 ] as const;
-const AFTER_DODGE = ["One more?", "Wait for it", "So close", "Just this one", "Nice try"];
+const AFTER_DODGE = ["One more?", "Wait for it.", "So close.", "Just this one.", "Nice try."];
 const FLAT_SECONDS = 1.7;
 
 /** The Scroll: a feed that takes over the whole window until you put it down. */

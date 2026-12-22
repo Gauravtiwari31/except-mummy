@@ -25,15 +25,15 @@
 	--held: 0;
 	position: absolute;
 	translate: -50% -50%;
-	min-width: 232px;
-	padding: 12px 24px 10px;
-	border: 5px solid #1c1714;
+	min-width: 272px;
+	padding: 16px 26px 13px;
+	border: 6px solid #1c1714;
 	background:
 		linear-gradient(#f2a81d, #f2a81d) no-repeat left / calc(var(--held) * 100%) 100%,
 		#f4e6c3;
-	box-shadow: 6px 6px 0 #1c1714;
+	box-shadow: 8px 8px 0 #1c1714;
 	color: #1c1714;
-	font: 700 30px/1 "Khand", sans-serif;
+	font: 700 38px/1 "Khand", sans-serif;
 	cursor: pointer;
 	touch-action: none;
 	transition:
@@ -44,7 +44,7 @@
 .put-down small {
 	display: block;
 	margin-top: 5px;
-	font: 600 17px/1 "Khand", sans-serif;
+	font: 600 19px/1 "Khand", sans-serif;
 }
 
 .put-down.is-held {
