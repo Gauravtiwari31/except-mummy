@@ -140,6 +140,7 @@ export function resultScreen(result: ShiftResult): Screen<Choice> {
 		),
 	];
 	const hasNext = setup.mode === "week" && shift.id !== SHIFT_IDS.at(-1);
+	const dayName = setup.mode === "daily" ? "Today" : shift.day;
 	const forward: Choice = won && hasNext ? "next" : "again";
 
 	const button = (label: string, action: () => void, main = false) =>
@@ -166,7 +167,7 @@ export function resultScreen(result: ShiftResult): Screen<Choice> {
 		told.textContent = (await copy(text)) ? thanks : "Your browser did not allow copying.";
 	};
 	const share = [
-		`Except Mummy, ${shift.day}: ${"★".repeat(result.stars)}${"☆".repeat(3 - result.stars)}`,
+		`Except Mummy, ${dayName}: ${"★".repeat(result.stars)}${"☆".repeat(3 - result.stars)}`,
 		headline(result),
 		rule ? `My rule: "${rule}"` : "I had no rule at all.",
 		location.origin,
@@ -177,7 +178,7 @@ export function resultScreen(result: ShiftResult): Screen<Choice> {
 		`${BOUNCERS[setup.bouncer].name} is reading your rule again...`,
 	);
 	if (!won) void adviceFor(result, tryRules).then((text) => hint.replaceChildren(text));
-	const main = button(forward === "next" ? "One more shift" : "Try again", leave(forward), true);
+	const main = button(forward === "next" ? "One more shift" : won ? "Play again" : "Try again", leave(forward), true);
 
 	const element = h(
 		"section",
@@ -194,7 +195,7 @@ export function resultScreen(result: ShiftResult): Screen<Choice> {
 					h(
 						"p",
 						{ class: "kicker" },
-						`${shift.day}, ${shift.place}${isBest && won ? ". Your best yet" : ""}`,
+						`${dayName}, ${shift.place}${isBest && won ? ". Your best yet" : ""}`,
 					),
 					h("h2", { id: "ending" }, won ? "Done!" : result.work >= 0.75 ? "So close!" : "Too late"),
 					h("p", { class: "on-dark" }, headline(result)),

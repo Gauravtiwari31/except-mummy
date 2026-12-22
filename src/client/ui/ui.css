@@ -1120,3 +1120,103 @@ h3 {
 		animation: none;
 	}
 }
+
+/* ---------- Low windows: the button that goes on is always in sight ---------- */
+
+@media (min-aspect-ratio: 1.05) and (max-height: 720px) {
+	.title-words {
+		gap: 11px;
+		padding-block: 10px;
+	}
+	.title h1 {
+		font-size: clamp(56px, min(11vw, 18vh), 190px);
+	}
+	.title-form {
+		gap: 11px;
+	}
+	.sentence {
+		padding-block: 9px 8px;
+		line-height: 1.4;
+	}
+}
+@media (max-aspect-ratio: 1.05) and (max-height: 860px), (max-height: 480px) {
+	.briefing .slate-foot {
+		position: fixed;
+		z-index: 2;
+		inset: auto 0 0;
+		justify-content: center;
+		gap: 3px 16px;
+		padding: 8px 18px 7px;
+		border-top: 4px solid var(--black);
+		background: var(--teal);
+	}
+	.briefing .slate-foot .secret {
+		font-size: 14px;
+		line-height: 1.1;
+	}
+	.briefing .columns {
+		padding-bottom: 116px;
+	}
+}
+@media (min-aspect-ratio: 1.05) and (max-height: 480px) {
+	.title .go {
+		position: fixed;
+		z-index: 2;
+		right: 18px;
+		bottom: 14px;
+	}
+	.title .go-note {
+		display: none;
+	}
+	.briefing .slate-foot {
+		flex-wrap: nowrap;
+	}
+}
+@media (max-aspect-ratio: 1.05) and (max-height: 650px) {
+	.title h1 {
+		height: 45vh;
+	}
+}
+@media (max-aspect-ratio: 1.05) and (max-height: 720px) {
+	/* The slate matters most, so everything above it gets shorter. */
+	.briefing header {
+		display: flex;
+		flex-direction: row-reverse;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 10px;
+	}
+	.briefing h2 {
+		font-size: 27px;
+	}
+	.briefing .panel {
+		gap: 4px;
+		padding: 7px 12px;
+	}
+	.briefing .person canvas:not(.icon) {
+		width: 42px;
+	}
+	.briefing .who b + span:not(:last-child) {
+		display: none;
+	}
+	.briefing .slate {
+		height: 122px;
+	}
+	.briefing .slate :is(.chalk, .chalk-input) {
+		inset: 18px 22px 34px;
+		width: calc(100% - 44px);
+		height: calc(100% - 52px);
+		font-size: 25px;
+	}
+	.briefing .slate[data-size="medium"] :is(.chalk, .chalk-input) {
+		font-size: 20px;
+	}
+	.briefing .slate[data-size="small"] :is(.chalk, .chalk-input) {
+		font-size: 15px;
+	}
+	.briefing .slate-foot .button {
+		padding-inline: 8px;
+		font-size: min(7.6vw, 30px);
+		white-space: nowrap;
+	}
+}

@@ -90,7 +90,7 @@ export function briefingScreen(shift: Shift, setup: Setup, lastRule?: string): S
 				h(
 					"header",
 					{},
-					h("p", { class: "kicker" }, `${shift.day}, ${hour(shift.startsAt)}`),
+					h("p", { class: "kicker" }, `${setup.mode === "daily" ? "Today" : shift.day}, ${hour(shift.startsAt)}`),
 					h("h2", { id: "place" }, shift.place),
 				),
 				print(

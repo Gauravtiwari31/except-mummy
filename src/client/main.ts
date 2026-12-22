@@ -119,7 +119,7 @@ function linkedStart(): Start | null {
 
 function startAt(id: ShiftId, firstWave = 1, seed = 5, rule: string | null = null): Start {
 	const shift = SHIFTS[id];
-	const names = shift.vips.map(({ name }) => name.split(",")[0]).join(" and ");
+	const names = shift.vips.map(({ name }) => name.split(",")[0].replace(/^The /, "the ")).join(" and ");
 	return {
 		shift,
 		setup: { mode: "week", shift: id, bouncer: bouncerOf(id), task: "", tempt: "" },
