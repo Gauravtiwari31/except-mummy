@@ -286,7 +286,8 @@ export async function look(page: Page): Promise<Look> {
 			.map((actor) => ({
 				id: actor.ping.id,
 				state: actor.state,
-				...place(actor.place, actor.x, actor.y - 55),
+				x: actor.x,
+				y: actor.y - 55,
 			}));
 		const door = scene
 			? {
