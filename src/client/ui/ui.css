@@ -224,12 +224,12 @@ textarea {
 .tickets {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 10px;
+	gap: 8px;
 }
 .ticket {
 	display: grid;
-	min-width: 88px;
-	padding: 7px 10px 4px;
+	min-width: 0;
+	padding: 7px 7px 4px;
 	border: 0;
 	background: none;
 	text-align: left;

@@ -17,7 +17,7 @@ export const BOUNCERS: Record<BouncerId, Bouncer> = {
 	pintu: {
 		id: "pintu",
 		name: "Pintu",
-		about: "Huge. Loyal. Reads one word at a time.",
+		about: "Thin. Loyal. Reads one word at a time.",
 		weakness: "Does exactly what you wrote. Never what you meant.",
 		character:
 			"Pintu, a huge and loyal doorman. He is loyal but painfully literal. He goes only by the exact words of the rule and never asks what the owner meant. If a word the rule allows appears anywhere in the sender's name or the message, he thinks it matches and lets it in, even when it is obviously something else.",
