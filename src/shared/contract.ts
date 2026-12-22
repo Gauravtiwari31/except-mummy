@@ -1,6 +1,6 @@
 // The one file both halves of the game share. Change it only through the Lead.
 
-export type BouncerId = "pappu" | "shanti" | "golu";
+export type BouncerId = "pintu" | "shanti" | "golu";
 export type ShiftId = "hostel" | "library" | "bus" | "nani" | "hackathon";
 export type Mode = "week" | "daily" | "allnighter";
 
@@ -232,7 +232,10 @@ export interface ShiftResult {
 export interface Screens {
 	/** Title and set-up. Resolves when the player starts a shift. */
 	title(): Promise<Setup>;
-	/** Who must get through, who is on the door, and the slate. Resolves with the first rule. */
+	/**
+	 * Who must get through, who is on the door, and the slate. Resolves with the first rule.
+	 * When shift.bouncer is "choose" it also shows the three bouncers and sets setup.bouncer.
+	 */
 	briefing(shift: Shift, setup: Setup): Promise<string>;
 	/** The slate, opened during a shift. Resolves with the new rule, or the old one if cancelled. */
 	slate(rule: string, wordLimit: number): Promise<string>;
@@ -240,9 +243,41 @@ export interface Screens {
 	algorithm(reply: Promise<WaveReply>, rule: string, wordLimit: number, log: ShiftLog): Promise<string>;
 	/** Updates the status bar. Called every frame, so it must be cheap. */
 	status(view: WorldView): void;
-	/** A short line that appears and fades, e.g. "The AI is asleep. Pappu is reading keywords." */
+	/** A short line that appears and fades, e.g. "The AI is asleep. Pintu is reading keywords." */
 	say(text: string): void;
 	result(result: ShiftResult): Promise<"next" | "again" | "home">;
 	/** Buttons on the status bar. */
 	onButton(handler: (button: "slate" | "oye" | "pause" | "mute") => void): void;
 }
+
+/* ---------- What Builder B exports for Builder A ---------- */
+
+/** What the bouncer just did, so he can say something about it. */
+export interface Moment {
+	letIn: boolean;
+	unsure: boolean;
+	flipped: boolean;
+	vip: boolean;
+	/** Words of the rule he found on the card. */
+	matched: string[];
+}
+
+/** The named exports of src/shared/content/index.ts */
+export interface Content {
+	SHIFTS: Record<ShiftId, Shift>;
+	BOUNCERS: Record<BouncerId, { name: string; about: string }>;
+	/** Under 8 words, drawn in a speech bubble. `n` picks the line so he doesn't repeat himself. */
+	bouncerSays(who: BouncerId, moment: Moment, n: number): string;
+	REELS: { icon: string; title: string; by: string }[];
+	/** Written bait, for the server and the browser when there is no AI. Always 6 pings. */
+	backupWave(shift: ShiftId, wave: number, rule: string): WaveReply;
+}
+
+/** The named exports of src/client/api.ts. Neither ever rejects: they use the backup by themselves. */
+export interface Api {
+	askDoor(bouncer: BouncerId, rule: string, pings: PingFace[]): Promise<DoorReply>;
+	askWave(request: WaveRequest): Promise<WaveReply>;
+}
+
+/** The named export of src/shared/score.ts */
+export type JudgeShift = (shift: Omit<ShiftResult, "stars" | "score">) => ShiftResult;
