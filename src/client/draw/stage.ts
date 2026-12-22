@@ -10,8 +10,8 @@ import { type Camera, contains, type Layout, layOut, toWorld } from "./layout.ts
 import { drawBigCard, drawBubble, drawPauseCard, drawRibbon, drawSlate, drawTag } from "./paper.ts";
 import { drawChai, drawMummy, drawPing, drawUnmasked, KIND_INK } from "./ping.ts";
 import { ROOM, STREET } from "./places.ts";
-import { paintRoom } from "./scenery/room.ts";
-import { paintStreet } from "./scenery/street.ts";
+import { PLACES } from "./scenery/index.ts";
+import type { Place } from "./scenery/place.ts";
 import { Springs } from "./spring.ts";
 import { drawChair, drawLap, drawYou, YOU, type YouPose } from "./you.ts";
 
@@ -21,6 +21,17 @@ const THROWS = ["CHALO!", "BYE!", "SHOO!", "OUT!"];
 const PAGE_LANDS = 0.4;
 /** Extra background around each panel, in pixels. */
 const BLEED = 14;
+
+/** The same place in blue lines, for while you work. A last coat of ink keeps it behind the people. */
+function paintDark(pen: Pen, place: Place): void {
+	pen.shadow = pen.outline = true;
+	pen.rim = "#4A6C78";
+	place.outside(pen);
+	pen.ctx.globalAlpha = 0.42;
+	pen.ctx.fillStyle = "#121A29";
+	pen.ctx.fillRect(-STREET.spare, -STREET.spare, STREET.width + STREET.spare, STREET.height + STREET.spare);
+	pen.ctx.globalAlpha = 1;
+}
 
 export interface Hint {
 	text: string;
@@ -54,7 +65,8 @@ export class Stage {
 	private you = new Springs<YouPose>(YOU.drifting);
 	private layout: Layout = layOut(1, 1);
 	private sharpness = 1;
-	private scenery: { street: HTMLCanvasElement; room: HTMLCanvasElement } | null = null;
+	private scenery: { street: HTMLCanvasElement; dark: HTMLCanvasElement; room: HTMLCanvasElement } | null = null;
+	private place: Place = PLACES.hostel;
 	private shift: Shift | null = null;
 	private who: BouncerId = "pintu";
 	private scene: Scene | null = null;
@@ -99,6 +111,7 @@ export class Stage {
 	open(shift: Shift, bouncer: BouncerId): void {
 		this.shift = shift;
 		this.who = bouncer;
+		this.place = PLACES[shift.id];
 		this.scenery = null;
 		this.effects.clear();
 		this.bouncer = new Springs<BouncerPose>(STANDING);
@@ -277,8 +290,9 @@ export class Stage {
 
 		const { layout, sharpness } = this;
 		this.scenery ??= {
-			street: this.paint(layout.street, paintStreet),
-			room: this.paint(layout.room, paintRoom),
+			street: this.paint(layout.street, this.place.outside),
+			dark: this.paint(layout.street, (pen) => paintDark(pen, this.place)),
+			room: this.paint(layout.room, this.place.inside),
 		};
 		const { ctx } = this.pen;
 		ctx.setTransform(sharpness, 0, 0, sharpness, 0, 0);
@@ -471,14 +485,19 @@ export class Stage {
 	/* ---------- The street ---------- */
 
 	private drawStreet({ scene, view }: Frame): void {
-		const { pen, focus } = this;
+		const { pen, focus, place } = this;
 		const { ctx } = pen;
-		if (focus < 0.99) this.streetPeople(scene, view);
+		const moment = { time: this.still.matches ? 0 : this.time, left: Math.max(0, scene.minutes - scene.elapsed) };
+		if (focus < 0.99) {
+			place.moves?.(pen, moment);
+			this.streetPeople(scene, view);
+		}
 		if (focus <= 0.01) return;
 		// The street sinks into ink. Shapes stay, faces and words don't.
 		ctx.globalAlpha = focus * 0.95 * this.dusk;
-		ctx.fillStyle = "#121A29";
-		ctx.fillRect(-STREET.spare, -STREET.spare, STREET.width + STREET.spare, STREET.height + STREET.spare);
+		const { left, top, w: wide, h: high, scale } = this.layout.street;
+		const spare = BLEED / scale;
+		if (this.scenery) ctx.drawImage(this.scenery.dark, left - spare, top - spare, wide / scale + spare * 2, high / scale + spare * 2);
 		ctx.globalAlpha = 1;
 		if (this.dusk < 0.7) return;
 		ctx.globalAlpha = focus;
@@ -488,6 +507,7 @@ export class Stage {
 		const { x, y, w, h } = STREET.door;
 		ctx.fillStyle = pen.dots(INK.gold, 7, 0.36);
 		ctx.fillRect(x, y, w, h);
+		place.moves?.(pen, moment);
 		this.streetPeople(scene, view);
 		pen.shadow = false;
 		ctx.globalAlpha = 1;
@@ -601,9 +621,10 @@ export class Stage {
 	/* ---------- The room ---------- */
 
 	private drawRoom({ scene, task, view }: Frame, { flow }: WorldView): void {
-		const { pen, time, focus } = this;
+		const { pen, time, focus, place } = this;
 		const { ctx } = pen;
 		const { room } = this.layout;
+		place.movesInside?.(pen, { time: this.still.matches ? 0 : time, left: Math.max(0, scene.minutes - scene.elapsed) });
 		const heat = clamp((this.flowShown - 1) / (TUNING.flow.max - 1));
 
 		// Without focus the room is dim. With it, rays grow out of the work.
@@ -617,7 +638,7 @@ export class Stage {
 			if (more > 0) pen.rays(cx, cy, 90 + more * 470, 9, -time * 0.32, INK.gold, 60);
 			ctx.globalAlpha = 1;
 		}
-		drawFan(pen, time);
+		if (place.fan) drawFan(pen, time);
 		const shift = this.shift;
 		drawClock(pen, shift?.startsAt ?? 0, scene.elapsed, scene.minutes, scene.clockStopped, Math.sin(time * 40) * 0.12 * this.clockShake);
 		if (focus < 0.99) {
@@ -627,13 +648,16 @@ export class Stage {
 			ctx.globalAlpha = 1;
 		}
 
-		drawChair(pen);
+		if (place.seat) place.seat(pen);
+		else drawChair(pen);
 		drawLap(pen);
-		drawDesk(pen);
+		if (place.table) place.table(pen);
+		else drawDesk(pen);
 		drawPile(pen, this.pages.landed, this.pages.hit);
 		drawLaptop(pen, { task, work: view.work, focus, flow, time, bump: this.workBump });
 		if (scene.chai > 0) drawChai(pen, 280, 428, time, 1.1);
-		drawLamp(pen, focus);
+		if (place.light) place.light(pen, focus, time);
+		else drawLamp(pen, focus);
 		drawYou(pen, this.you.now, time, this.typing, this.keys, scene.call !== null);
 		if (heat > 0.06) this.flowBurst(flow, heat);
 

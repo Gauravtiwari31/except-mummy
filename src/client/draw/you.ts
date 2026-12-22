@@ -54,14 +54,14 @@ export const YOU = {
 } as const;
 
 /** A red plastic chair. There has never been another kind. */
-export function drawChair(pen: Pen): void {
+export function drawChair(pen: Pen, ink: string = INK.red): void {
 	const { x, y } = ROOM.seat;
 	pen.at(x, y, () => {
-		pen.limb([-34, 12, -44, 98], 7, INK.red, 3.5, 2);
-		pen.limb([34, 12, 44, 98], 7, INK.red, 3.5, 3);
-		pen.shape([-58, -96, -44, -104, -20, -100, -16, -84, -22, 6, -50, 8, -60, -30], { fill: INK.red, shade: INK.black, depth: 8, seed: 4 });
+		pen.limb([-34, 12, -44, 98], 7, ink, 3.5, 2);
+		pen.limb([34, 12, 44, 98], 7, ink, 3.5, 3);
+		pen.shape([-58, -96, -44, -104, -20, -100, -16, -84, -22, 6, -50, 8, -60, -30], { fill: ink, shade: INK.black, depth: 8, seed: 4 });
 		for (const slot of [-78, -56, -34]) pen.stroke([-46, slot, -30, slot + 2], 5, INK.black, 0 - slot);
-		pen.shape(softBox(-54, 0, 104, 18, 8), { fill: INK.red, seed: 5 });
+		pen.shape(softBox(-54, 0, 104, 18, 8), { fill: ink, seed: 5 });
 	});
 }
 

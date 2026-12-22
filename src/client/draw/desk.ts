@@ -99,15 +99,15 @@ export function drawPile(pen: Pen, pages: number, hit: number): void {
 	}
 }
 
-export function drawLamp(pen: Pen, on: number): void {
+export function drawLamp(pen: Pen, on: number, ink: string = INK.red): void {
 	const { x, y } = ROOM.lamp;
-	pen.shape(oval(x, y - 3, 24, 7), { fill: INK.red, seed: 4 });
-	pen.limb([x, y - 6, x + 16, y - 70, x + 8, y - 138, x - 14, y - 160], 5, INK.red, 3.5, 3);
+	pen.shape(oval(x, y - 3, 24, 7), { fill: ink, seed: 4 });
+	pen.limb([x, y - 6, x + 16, y - 70, x + 8, y - 138, x - 14, y - 160], 5, ink, 3.5, 3);
 	pen.at(
 		x - 22,
 		y - 164,
 		() => {
-			pen.shape([-30, 16, -13, -14, 12, -15, 28, 14], { fill: INK.red, sharp: true, shade: INK.black, depth: 8, seed: 5 });
+			pen.shape([-30, 16, -13, -14, 12, -15, 28, 14], { fill: ink, sharp: true, shade: INK.black, depth: 8, seed: 5 });
 			pen.shape(oval(-1, 15, 21, 7), { fill: on > 0.4 ? INK.gold : INK.cream, line: 3.5, seed: 6 });
 		},
 		0.34,

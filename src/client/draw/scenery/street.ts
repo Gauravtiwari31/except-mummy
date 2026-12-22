@@ -165,7 +165,7 @@ function posters(pen: Pen): void {
 		);
 	};
 	const icon = (emoji: string, y: number, size: number): void => {
-		pen.ctx.drawImage(inkEmoji(emoji, 128, 4), -size / 2, y - size / 2, size, size);
+		if (!pen.outline) pen.ctx.drawImage(inkEmoji(emoji, 128, 4), -size / 2, y - size / 2, size, size);
 	};
 	const title = (text: string, y: number, size: number, ink: string = INK.black): void =>
 		pen.write(text, 0, y, { size, ink, font: FONT.title, weight: 400, align: "center" });

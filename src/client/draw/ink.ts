@@ -109,6 +109,8 @@ export class Pen {
 	shadow = false;
 	/** The edge of those dark shapes. Brighter for whoever is worth a look. */
 	rim: string = SHADOW.line;
+	/** For scenery in the dark: only the lines, no dots, rays or pictures. */
+	outline = false;
 	private patterns = new Map<string, CanvasPattern | null>();
 
 	constructor(ctx: CanvasRenderingContext2D) {
@@ -133,6 +135,7 @@ export class Pen {
 
 	/** Dots of an ink. `size` is the distance between them, `weight` 0 to 1 how fat they are. */
 	dots(ink: string, size = 7, weight = 0.5): CanvasPattern | string {
+		if (this.outline) return "transparent";
 		const key = `${ink} ${size} ${weight}`;
 		let pattern = this.patterns.get(key);
 		if (pattern === undefined) {
@@ -255,6 +258,7 @@ export class Pen {
 
 	/** Rays behind something important. */
 	rays(x: number, y: number, radius: number, count: number, angle: number, fill: string | CanvasPattern, inner = 0): void {
+		if (this.outline) return;
 		const { ctx } = this;
 		const half = (Math.PI / count) * 0.5;
 		ctx.beginPath();
@@ -267,6 +271,12 @@ export class Pen {
 		}
 		ctx.fillStyle = fill;
 		ctx.fill();
+	}
+
+	/** A flat area without an edge. */
+	area(fill: string | CanvasPattern, x: number, y: number, w: number, h: number): void {
+		this.ctx.fillStyle = this.outline && fill !== "transparent" ? SHADOW.fill : fill;
+		this.ctx.fillRect(x, y, w, h);
 	}
 
 	write(text: string, x: number, y: number, words: Words): void {
