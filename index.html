@@ -2,13 +2,21 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<link rel="icon" href="/favicon.ico" sizes="32x32" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="/src/client/ui/ui.css" />
 		<title>Except Mummy</title>
 	</head>
 	<body>
-		<main id="app"></main>
+		<main id="game">
+			<canvas
+				id="stage"
+				tabindex="0"
+				aria-label="The door on the left, your desk on the right"
+			></canvas>
+		</main>
+		<div id="screens"></div>
 		<script type="module" src="/src/client/main.ts"></script>
 	</body>
 </html>

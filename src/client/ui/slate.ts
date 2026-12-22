@@ -15,6 +15,7 @@ export interface SlateOptions {
 export interface Slate {
 	element: HTMLElement;
 	input: HTMLTextAreaElement;
+	button: HTMLButtonElement;
 	readonly value: string;
 	/** Draws a red circle round these words, if they are still in the rule. */
 	circle(words: string): void;
@@ -98,13 +99,13 @@ export function slateEditor({ rule, wordLimit, go, examples = [], onDone }: Slat
 		const tooMany = extra();
 		count.textContent = `${total} of ${wordLimit} words`;
 		count.classList.toggle("over", tooMany > 0);
-		const label =
+		const wanted =
 			tooMany > 0
 				? `Remove ${tooMany} ${tooMany === 1 ? "word" : "words"}`
 				: total === 0
 					? "Let everyone in"
 					: go;
-		if (words_.textContent !== label) words_.textContent = label;
+		if (label.textContent !== wanted) label.textContent = wanted;
 		button.setAttribute("aria-disabled", String(tooMany > 0));
 		const look = tooMany > 0 ? "stop" : "go";
 		if (button.dataset.look !== look) {
@@ -118,8 +119,8 @@ export function slateEditor({ rule, wordLimit, go, examples = [], onDone }: Slat
 	const scrollTogether = () => {
 		chalk.scrollTop = input.scrollTop;
 	};
-	const words_ = h("span");
-	button.append(words_);
+	const label = h("span");
+	button.append(label);
 	const board = print(h("div", { class: "slate" }, chalk, input, count), chalkboard);
 
 	const submit = () => {
@@ -195,6 +196,7 @@ export function slateEditor({ rule, wordLimit, go, examples = [], onDone }: Slat
 	return {
 		element,
 		input,
+		button,
 		get value() {
 			return clean();
 		},
