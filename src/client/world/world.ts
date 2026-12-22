@@ -1,7 +1,24 @@
-import type { Ping, PingFace, ShiftLog, Verdict, Vip, WorldEvent, WorldInput, WorldView } from "../../shared/contract.ts";
+import type {
+	Ping,
+	PingFace,
+	ShiftLog,
+	Verdict,
+	Vip,
+	WorldEvent,
+	WorldInput,
+	WorldView,
+} from "../../shared/contract.ts";
 import { createRandom, type Random } from "./random.ts";
-import type { Actor, ActorState, Door, DoorPhase, GameWorld, GameWorldOptions, Scene } from "./scene.ts";
-import { TUNING as T } from "./tuning.ts";
+import type {
+	Actor,
+	ActorState,
+	Door,
+	DoorPhase,
+	GameWorld,
+	GameWorldOptions,
+	Scene,
+} from "./scene.ts";
+import { TUNING as T, WORK_PACE } from "./tuning.ts";
 import { guess, matchedWords } from "./words.ts";
 
 type Flick = NonNullable<WorldInput["flick"]>;
@@ -9,7 +26,14 @@ type Flick = NonNullable<WorldInput["flick"]>;
 export const createWorld = (options: GameWorldOptions): GameWorld => new ShiftWorld(options);
 
 /** Only what the bouncer may see. Whether it is junk never leaves this file. */
-const faceOf = ({ id, app, icon, kind, from, text }: Ping): PingFace => ({ id, app, icon, kind, from, text });
+const faceOf = ({ id, app, icon, kind, from, text }: Ping): PingFace => ({
+	id,
+	app,
+	icon,
+	kind,
+	from,
+	text,
+});
 
 const enter = (actor: Actor, state: ActorState): void => {
 	actor.state = state;
@@ -83,7 +107,15 @@ class ShiftWorld implements GameWorld {
 		this.scene = {
 			time: 0,
 			actors: [],
-			door: { phase: "empty", t: 0, actor: null, letIn: null, flipped: false, matched: [], sure: null },
+			door: {
+				phase: "empty",
+				t: 0,
+				actor: null,
+				letIn: null,
+				flipped: false,
+				matched: [],
+				sure: null,
+			},
 			trap: null,
 			call: null,
 			chai: 0,
@@ -214,7 +246,8 @@ class ShiftWorld implements GameWorld {
 		else if (this.focusing) this.flow = Math.min(max, this.flow + ((max - 1) / rise) * dt);
 		else this.flow = Math.max(1, this.flow - ((max - 1) / fall) * fallRate * dt);
 
-		if (this.focusing) this.addWork(T.work.perSecond * this.flow * dt);
+		if (this.focusing)
+			this.addWork(T.work.perSecond * WORK_PACE[this.options.shift.id] * this.flow * dt);
 	}
 
 	private addWork(amount: number): void {
@@ -255,7 +288,9 @@ class ShiftWorld implements GameWorld {
 			street ||
 			this.missed.length > 0 ||
 			scene.call !== null ||
-			scene.actors.some((actor) => isBothering(actor) || actor.state === "entering" || actor.state === "visiting");
+			scene.actors.some(
+				(actor) => isBothering(actor) || actor.state === "entering" || actor.state === "visiting",
+			);
 		this.rest = busy ? 0 : this.rest + dt;
 		if (this.rest < T.waveRest) return;
 		scene.phase = "idle";
@@ -398,7 +433,11 @@ class ShiftWorld implements GameWorld {
 		const original = this.nags[this.nagged % this.nags.length];
 		if (!original) return;
 		this.nagged += 1;
-		const ping = { ...original, id: `${original.id}-again-${this.nagged}`, text: `Reminder: ${original.text}` };
+		const ping = {
+			...original,
+			id: `${original.id}-again-${this.nagged}`,
+			text: `Reminder: ${original.text}`,
+		};
 		const wait = Math.max(0, this.queue.at(-1)?.delay ?? 0) + T.street.arriveEvery;
 		const actor = this.arrive(ping, wait, original);
 		this.queue.push(actor);
@@ -439,7 +478,13 @@ class ShiftWorld implements GameWorld {
 		const letIn = door.letIn === true;
 		this.scene.lesson = false;
 		if (!isReminder) {
-			this.log.decisions?.push({ ping, p: this.verdictOn(actor) ?? 0, letIn, flipped: door.flipped, ...(door.sure === null && { guess: true }) });
+			this.log.decisions?.push({
+				ping,
+				p: this.verdictOn(actor) ?? 0,
+				letIn,
+				flipped: door.flipped,
+				...(door.sure === null && { guess: true }),
+			});
 		}
 		if (letIn) {
 			if (!isReminder) this.log.letIn.push(ping);
@@ -554,7 +599,13 @@ class ShiftWorld implements GameWorld {
 		this.events.push({ type: "flicked", ping: actor.ping });
 	}
 
-	private launch(actor: Actor, state: "kicked" | "flicked", x: number, y: number, speed: number): void {
+	private launch(
+		actor: Actor,
+		state: "kicked" | "flicked",
+		x: number,
+		y: number,
+		speed: number,
+	): void {
 		enter(actor, state);
 		actor.vx = x * speed;
 		actor.vy = y * speed;
@@ -572,7 +623,8 @@ class ShiftWorld implements GameWorld {
 				case "queue":
 					actor.delay -= dt;
 					place += 1;
-					if (actor.delay <= 0) this.walk(actor, T.street.doorX - T.street.gap * place, T.speed.queue, dt);
+					if (actor.delay <= 0)
+						this.walk(actor, T.street.doorX - T.street.gap * place, T.speed.queue, dt);
 					break;
 				case "door": {
 					const far = T.street.doorX - actor.x > T.street.gap + 1;
@@ -592,13 +644,15 @@ class ShiftWorld implements GameWorld {
 				}
 				case "tugging":
 					ahead += 1;
-					if (actor.t >= T.intruder.tug && scene.phase === "wave" && !scene.trap) this.openTrap(actor.ping);
+					if (actor.t >= T.intruder.tug && scene.phase === "wave" && !scene.trap)
+						this.openTrap(actor.ping);
 					break;
 				case "visiting":
 					if (this.walk(actor, T.room.deskX - 6, T.speed.vip, dt)) this.deliver(actor);
 					break;
 				case "leaving":
-					if (actor.t > T.vip.stay && this.walk(actor, T.room.enterX - 70, T.speed.vip, dt)) enter(actor, "gone");
+					if (actor.t > T.vip.stay && this.walk(actor, T.room.enterX - 70, T.speed.vip, dt))
+						enter(actor, "gone");
 					break;
 				case "kicked":
 				case "flicked":

@@ -78,7 +78,7 @@ export const library: Shift = {
 			vip(
 				"l2-seat",
 				"mummy",
-				["ChitChat", "Mummy", "Found my seat. Somebody's uncle is sleeping on it."],
+				["ChitChat", "Mummy", "Beta, I found my seat. Somebody's uncle is sleeping on it."],
 				["Mummy, about to win", "💺"],
 			),
 		],
@@ -88,8 +88,8 @@ export const library: Shift = {
 				"rohit",
 				[
 					"ChitChat group",
-					"Slides Group (4)",
-					"Rohit: I put the wrong file in slide 4. Please swap it.",
+					"Rohit in Slides Group",
+					"Rohit here. I put the wrong file in slide 4. Please swap it.",
 				],
 				["Rohit, in the group you blocked", "📎"],
 			),

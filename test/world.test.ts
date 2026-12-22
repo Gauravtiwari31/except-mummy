@@ -7,6 +7,7 @@ import { SHIFTS } from "../src/shared/content/index.ts";
 import { careful, idle, keywordDoor, neverLooksUp, play, settle } from "./world.bot.ts";
 
 const RULE = "Block everyone except Mummy";
+const WISER = "Only Mummy herself. No shows, shops, food, games, videos or groups";
 const shift = SHIFTS.hostel;
 const mummy = shift.openers.find((ping) => ping.truth === "vip") as Ping;
 const junk = shift.openers.find((ping) => ping.truth === "junk") as Ping;
@@ -15,7 +16,12 @@ const make = (more: Partial<GameWorldOptions> = {}) =>
 	createWorld({ shift, bouncer: "pintu", seed: 7, rule: RULE, ask: keywordDoor, ...more });
 
 /** Runs until something happens, or gives up. */
-const until = (world: ReturnType<typeof make>, type: WorldEvent["type"], input = idle, limit = 60): WorldEvent[] => {
+const until = (
+	world: ReturnType<typeof make>,
+	type: WorldEvent["type"],
+	input = idle,
+	limit = 60,
+): WorldEvent[] => {
 	const events: WorldEvent[] = [];
 	for (let t = 0; t < limit; t += 1 / 60) {
 		world.update(1 / 60, input);
@@ -42,7 +48,8 @@ describe("the door", () => {
 		});
 		world.startWave(shift.openers);
 		expect(seen).toHaveLength(shift.openers.length);
-		for (const face of seen) expect(Object.keys(face).sort()).toEqual(["app", "from", "icon", "id", "kind", "text"]);
+		for (const face of seen)
+			expect(Object.keys(face).sort()).toEqual(["app", "from", "icon", "id", "kind", "text"]);
 	});
 
 	it("handles one ping in about 3.4 seconds", async () => {
@@ -118,7 +125,13 @@ describe("the door", () => {
 	});
 
 	it("survives nonsense from the server", async () => {
-		const world = make({ ask: () => Promise.resolve([{ id: junk.id, p: Number.NaN }, { id: "who?", p: 4 }]) });
+		const world = make({
+			ask: () =>
+				Promise.resolve([
+					{ id: junk.id, p: Number.NaN },
+					{ id: "who?", p: 4 },
+				]),
+		});
 		world.startWave([junk, mummy]);
 		await settle();
 		until(world, "deadline", idle, 12);
@@ -152,7 +165,11 @@ describe("the door", () => {
 		expect(await sure(always(0.1))).toBeCloseTo(0.9);
 		expect(await sure(always(0.8))).toBeCloseTo(0.8);
 		expect(await sure(() => Promise.reject(new Error("offline")))).toBeNull();
-		expect(await sure((_, faces) => Promise.resolve(faces.map(({ id }) => ({ id, p: 0.1, guess: true }))))).toBeNull();
+		expect(
+			await sure((_, faces) =>
+				Promise.resolve(faces.map(({ id }) => ({ id, p: 0.1, guess: true }))),
+			),
+		).toBeNull();
 	});
 
 	it("lets you work from the first second, while the clock waits for the first visitor", async () => {
@@ -360,29 +377,51 @@ describe("a whole shift", () => {
 
 	it("never produces a NaN, whatever happens", async () => {
 		for (let seed = 0; seed < 40; seed++) {
-			const wild: AskDoor = (_, faces) => Promise.resolve(faces.map(({ id }, i) => ({ id, p: ((seed * 7 + i * 13) % 10) / 9 })));
-			const { world, events } = await play(shift, seed, "??", { ...careful, peeks: (seed % 5) / 5, putsDownAfter: seed % 4 }, wild);
-			const numbers = [...Object.values(world.view), ...world.scene.actors.flatMap((actor) => Object.values(actor))];
-			for (const each of numbers) if (typeof each === "number") expect(Number.isFinite(each)).toBe(true);
-			expect(types(events).filter((type) => type === "finished" || type === "deadline")).toHaveLength(1);
+			const wild: AskDoor = (_, faces) =>
+				Promise.resolve(faces.map(({ id }, i) => ({ id, p: ((seed * 7 + i * 13) % 10) / 9 })));
+			const { world, events } = await play(
+				shift,
+				seed,
+				"??",
+				{ ...careful, peeks: (seed % 5) / 5, putsDownAfter: seed % 4 },
+				wild,
+			);
+			const numbers = [
+				...Object.values(world.view),
+				...world.scene.actors.flatMap((actor) => Object.values(actor)),
+			];
+			for (const each of numbers)
+				if (typeof each === "number") expect(Number.isFinite(each)).toBe(true);
+			expect(
+				types(events).filter((type) => type === "finished" || type === "deadline"),
+			).toHaveLength(1);
 		}
 	});
 
 	it("can make every event happen", async () => {
 		const seen = new Set<string>();
 		for (let seed = 0; seed < 12; seed++) {
-			const soft = await play(shift, seed, "Let everyone in", { ...careful, flicksAfter: seed % 2 ? 0.5 : Infinity });
-			const strict = await play(shift, seed, "Block everyone", { ...careful, focuses: seed % 3 > 0 });
-			const usual = await play(shift, seed, RULE, careful);
+			const soft = await play(shift, seed, "Let everyone in", {
+				...careful,
+				flicksAfter: seed % 2 ? 0.5 : Infinity,
+			});
+			const strict = await play(shift, seed, "Block everyone", {
+				...careful,
+				focuses: seed % 3 > 0,
+			});
+			const usual = await play(shift, seed, WISER, careful);
 			for (const { events } of [soft, strict, usual]) for (const { type } of events) seen.add(type);
 		}
-		const all = "at-door decided vip-in vip-missed call intruder flicked trapped escaped wave-over finished deadline";
+		const all =
+			"at-door decided vip-in vip-missed call intruder flicked trapped escaped wave-over finished deadline";
 		expect([...seen].sort()).toEqual(all.split(" ").sort());
 	});
 
 	it("announces waves 1 and 2, then ends at the deadline", async () => {
 		const { events, world } = await play(shift, 3, RULE, { ...careful, focuses: false });
-		expect(events.filter((event) => event.type === "wave-over").map((event) => event.wave)).toEqual([1, 2]);
+		expect(events.filter((event) => event.type === "wave-over").map((event) => event.wave)).toEqual(
+			[1, 2],
+		);
 		expect(events.at(-1)).toMatchObject({ type: "deadline" });
 		expect(world.view.clock).toBe("11:00 PM");
 	});
@@ -399,22 +438,30 @@ describe("a whole shift", () => {
 		world.startWave([junk, mummy]);
 		await settle();
 		const events = until(world, "deadline", idle, 60);
-		const reminders = events.filter((event) => event.type === "decided" && event.ping.text.startsWith("Reminder: "));
+		const reminders = events.filter(
+			(event) => event.type === "decided" && event.ping.text.startsWith("Reminder: "),
+		);
 		expect(reminders.length).toBeGreaterThan(5);
-		for (const event of reminders) expect(event).toMatchObject({ letIn: false, ping: { from: junk.from } });
+		for (const event of reminders)
+			expect(event).toMatchObject({ letIn: false, ping: { from: junk.from } });
 		expect(asked).toBe(1);
 		expect(world.log.keptOut).toEqual([junk]);
 	});
 
 	it("is won in wave 3 by someone who plays decently", async () => {
-		const runs = await Promise.all(Array.from({ length: 30 }, (_, seed) => play(shift, seed, RULE, careful)));
+		const wiser = { ...careful, betterRule: WISER };
+		const runs = await Promise.all(
+			Array.from({ length: 30 }, (_, seed) => play(shift, seed, RULE, wiser)),
+		);
 		const won = runs.filter((run) => run.won);
 		expect(won.length).toBeGreaterThanOrEqual(27);
 		for (const run of won) expect(run.wave).toBe(3);
 	});
 
 	it("is mostly lost by someone who never looks up", async () => {
-		const runs = await Promise.all(Array.from({ length: 30 }, (_, seed) => play(shift, seed, RULE, neverLooksUp)));
+		const runs = await Promise.all(
+			Array.from({ length: 30 }, (_, seed) => play(shift, seed, RULE, neverLooksUp)),
+		);
 		expect(runs.filter((run) => run.won).length).toBeLessThan(15);
 	});
 });

@@ -29,7 +29,7 @@ export const BOUNCERS: Record<BouncerId, Bouncer> = {
 		about: "Small. Steel torch. Never once surprised.",
 		weakness: "Trusts nobody. Name people clearly or they stay out.",
 		character:
-			"Shanti Tai, a small, stern night guard with a steel torch. She trusts nobody. Unless the rule clearly and specifically allows this exact sender, she keeps them out.",
+			"Shanti Tai, a small, stern night guard with a steel torch. She trusts nobody. Somebody the rule lets in by name walks straight past her, whatever they want. Everybody else stays out: shows, shops, clubs, pages and anybody whose name only looks or sounds like it.",
 		asleep: "The AI is asleep. Shanti Tai is checking names.",
 	},
 	golu: {

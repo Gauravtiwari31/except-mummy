@@ -91,7 +91,11 @@ export const hackathon: Shift = {
 			vip(
 				"k3-moved",
 				"organiser",
-				["ChitChat group", "Hackathon Hall (412)", "@everyone the deadline has moved to 6:15."],
+				[
+					"ChitChat group",
+					"Hackathon Hall (412)",
+					"@everyone Meera (Organiser) here. The deadline has moved to 6:15.",
+				],
 				["the one @everyone that mattered", "📣"],
 			),
 			vip(
@@ -99,7 +103,7 @@ export const hackathon: Shift = {
 				"tara",
 				[
 					"ChitChat",
-					"Unknown number",
+					"Tara (judge's phone)",
 					"Tara here, my phone is dead. Don't submit yet. One line is wrong.",
 				],
 				["Tara, on a judge's phone", "📱"],

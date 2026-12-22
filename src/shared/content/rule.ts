@@ -36,7 +36,7 @@ const LITTLE = set(
 	named else other can could may will would should must do does did has have get gets getting come comes coming through inside door
 	message messages msg msgs text texts notification notifications ping pings app apps stuff thing things kind type call calls calling
 	called talk talks talking say says saying mention mentions tonight today now here there keep turn send sends sent believe out
-	fine ok okay allowed about regarding if`,
+	fine ok okay allowed about regarding if himself herself themselves themself really`,
 );
 /** "Mummy in, everyone else out." "Mummy can come." */
 const MEANS_OUT = /\b(?:out|outside|away|blocked|later|wait)\b/;

@@ -13,7 +13,7 @@ export const bus: Shift = {
 	vips: [
 		{
 			id: "otp",
-			name: "The bank's payment codes (OTPs)",
+			name: "The bank, with payment codes (OTPs)",
 			why: "The form costs ₹400. No code, no form.",
 			boost: "work",
 			callLine: "Station Road Bank here. Your code got bored and expired.",
@@ -84,7 +84,7 @@ export const bus: Shift = {
 			vip(
 				"b2-jacket",
 				"papa",
-				["ChitChat", "Papa", "I brought your jacket. And your other jacket."],
+				["ChitChat", "Papa", "Papa here. I brought your jacket. And your other jacket."],
 				["Papa, with two jackets", "🧥"],
 			),
 		],
@@ -92,13 +92,21 @@ export const bus: Shift = {
 			vip(
 				"b3-code",
 				"otp",
-				["ExamCell", "Exam Form Payment", "Your one-time code is 330518. It works for 5 minutes."],
+				[
+					"ExamCell",
+					"Exam Form Payment",
+					"Bank OTP 330518 for your exam form. It works for 5 minutes.",
+				],
 				["the same thing with a longer name", "🔢"],
 			),
 			vip(
 				"b3-tea",
 				"papa",
-				["ChitChat", "Unknown number", "This is Papa. Tea stall man's phone. Come to gate 3."],
+				[
+					"ChitChat",
+					"Papa (tea stall phone)",
+					"My battery died. This is the tea stall man's phone. Come to gate 3.",
+				],
 				["Papa, and a man who wants his phone back", "🫖"],
 			),
 		],
@@ -130,16 +138,24 @@ export const bus: Shift = {
 				["somebody's father, dancing", "🕺"],
 			),
 			bait(
-				"b2-river",
-				"A different kind of bank",
-				["MailBox", "River Bank Resort", "Your bank holiday is waiting. Real river."],
-				["a hotel with frogs", "🐸"],
+				"b2-owe",
+				"The real bank, selling",
+				[
+					"Station Road Bank",
+					"Station Road Bank",
+					"Congratulations! You may now owe us even more.",
+				],
+				["a loan with a bow on it", "🎀"],
 			),
 			bait(
-				"b2-code",
-				"A code, for fries",
-				["TiffinRush", "TiffinRush", "Your code is PAPA. It gets you free fries."],
-				["fries, one portion", "🍟"],
+				"b2-sings",
+				"A papa. Not yours.",
+				[
+					"OneMore",
+					"Papa Sings (Live)",
+					"Somebody's papa, one song, nine hours. The chorus is in hour 7.",
+				],
+				["a papa, but not yours", "🎤"],
 			),
 		],
 		[
@@ -156,10 +172,14 @@ export const bus: Shift = {
 				["eleven goblins", "👺"],
 			),
 			bait(
-				"b3-dj",
-				"Papa has a stage name",
-				["OneMore", "DJ Papa", "Live from a bus stand near you. Bring earplugs."],
-				["a man with one drum", "🎧"],
+				"b3-teal",
+				"The real bank, showing off",
+				[
+					"Station Road Bank",
+					"Station Road Bank",
+					"Our cheque book now comes in teal. Come and touch it.",
+				],
+				["a cheque book, in teal", "📘"],
 			),
 			bait(
 				"b3-pickup",

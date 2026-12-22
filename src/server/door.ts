@@ -35,7 +35,7 @@ const decision = (request: DoorRequest) => ({
 			`m${i}`,
 			{
 				type: "noul",
-				instructions: `Would THIS bouncer let message m${i} in, given the rule and the bouncer's character?`,
+				instructions: `Would THIS bouncer let message m${i} in, given the rule and the bouncer's character? If m${i} was written by a person or office the rule lets in, the answer is yes, whatever it is about, even from a borrowed phone.`,
 			},
 		]),
 	),

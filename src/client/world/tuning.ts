@@ -1,3 +1,5 @@
+import type { ShiftId } from "../../shared/contract.ts";
+
 /** Every number that decides how hard the game is. Seconds unless it says otherwise. */
 export const TUNING = {
 	step: 1 / 60,
@@ -25,3 +27,15 @@ export const TUNING = {
 	/** How fast time runs while the slate is open. */
 	slatePace: 0.12,
 } as const;
+
+/**
+ * How fast the work goes on each evening, next to work.perSecond. Some evenings send more junk
+ * or kinder visitors, so each needs its own number to be equally fair. Set with test/play/balance.ts.
+ */
+export const WORK_PACE: Record<ShiftId, number> = {
+	hostel: 0.84,
+	library: 0.82,
+	bus: 0.62,
+	nani: 0.77,
+	hackathon: 0.57,
+};
