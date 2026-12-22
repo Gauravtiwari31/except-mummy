@@ -29,6 +29,7 @@ function walls(pen: Pen): void {
 	}
 	ctx.fillStyle = pen.dots(INK.black, 8, 0.2);
 	ctx.fillRect(0, -spare, width + spare, spare + 26);
+	pen.stroke([-10, 26, 260, 27, width + spare, 26], 4, INK.black, 6);
 	// A crack nobody will ever fix.
 	pen.stroke([470, 26, 462, 58, 474, 80, 464, 112], 2.4, INK.black, 5, true);
 }

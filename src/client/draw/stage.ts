@@ -17,6 +17,8 @@ import { drawChair, drawLap, drawYou, YOU, type YouPose } from "./you.ts";
 
 const KICKS = ["DHISHOOM!", "NAHI!", "HATT!", "PHUT!", "CHAL!"];
 const THROWS = ["CHALO!", "BYE!", "SHOO!", "OUT!"];
+/** Extra background around each panel, in pixels. */
+const BLEED = 14;
 
 export interface Hint {
 	text: string;
@@ -66,6 +68,7 @@ export class Stage {
 	private workBump = 0;
 	private pleased = 0;
 	private flowShown = 0;
+	private lastKick = "";
 	private ending: "done" | "beaten" | null = null;
 
 	constructor(canvas: HTMLCanvasElement) {
@@ -85,6 +88,7 @@ export class Stage {
 		this.you = new Springs<YouPose>(YOU.drifting);
 		this.focus = this.cardShown = this.shake = this.pleased = 0;
 		this.says = { text: "", age: 9, count: 0 };
+		this.lastKick = "";
 		this.ending = null;
 	}
 
@@ -102,14 +106,16 @@ export class Stage {
 		this.scenery = null;
 	}
 
+	/** Paints a background once, with a little extra all round so that a shake never shows the paper. */
 	private paint(camera: Camera, draw: (pen: Pen) => void): HTMLCanvasElement {
 		const canvas = document.createElement("canvas");
-		canvas.width = Math.max(1, Math.round(camera.w * this.sharpness));
-		canvas.height = Math.max(1, Math.round(camera.h * this.sharpness));
+		canvas.width = Math.max(1, Math.round((camera.w + BLEED * 2) * this.sharpness));
+		canvas.height = Math.max(1, Math.round((camera.h + BLEED * 2) * this.sharpness));
 		const ctx = canvas.getContext("2d");
 		if (ctx) {
 			const zoom = camera.scale * this.sharpness;
-			ctx.setTransform(zoom, 0, 0, zoom, -camera.left * zoom, -camera.top * zoom);
+			const bleed = BLEED * this.sharpness;
+			ctx.setTransform(zoom, 0, 0, zoom, bleed - camera.left * zoom, bleed - camera.top * zoom);
 			draw(new Pen(ctx));
 		}
 		return canvas;
@@ -195,7 +201,7 @@ export class Stage {
 	private onKick(actor: Actor): void {
 		const { effects } = this;
 		effects.impact("street", actor.x + 26, actor.y - 62);
-		effects.shout("street", 300, 372, pick(KICKS, actor.ping.id), INK.gold, 50);
+		effects.shout("street", 268, 352, pick(KICKS, actor.ping.id), INK.gold, 58, true);
 		effects.dust("street", actor.x + 10, actor.y);
 		effects.flyingCard(STREET.card.right - 150, STREET.card.bottom - 80, KIND_INK[actor.ping.kind]);
 		this.shake = 11;
@@ -235,7 +241,7 @@ export class Stage {
 		ctx.beginPath();
 		ctx.rect(camera.x, camera.y, camera.w, camera.h);
 		ctx.clip();
-		ctx.drawImage(scenery, camera.x + dx, camera.y + dy, camera.w, camera.h);
+		ctx.drawImage(scenery, camera.x + dx - BLEED, camera.y + dy - BLEED, camera.w + BLEED * 2, camera.h + BLEED * 2);
 		ctx.setTransform(
 			zoom,
 			0,
@@ -289,7 +295,10 @@ export class Stage {
 		const near = actor !== null && actor.state === "door" && actor.x > STREET_DOOR - TUNING.street.gap;
 		this.cardShown = near ? Math.min(1, this.cardShown + dt / 0.26) : Math.max(0, this.cardShown - dt / 0.12);
 
-		if (door.phase === "acting" && actor?.state === "kicked" && actor.t < dt * 1.5 + 1 / 60) this.onKick(actor);
+		if (actor?.state === "kicked" && this.lastKick !== actor.ping.id) {
+			this.lastKick = actor.ping.id;
+			this.onKick(actor);
+		}
 		const fast = door.phase === "acting" && door.letIn === false;
 		this.bouncer.step(this.bouncerPose(door, scene), dt, fast ? 2600 : 210, fast ? 74 : 17);
 		this.you.step(this.yourPose(scene, view), dt, 190, 17);
@@ -388,6 +397,7 @@ export class Stage {
 			});
 			this.pointingHand(door);
 		}
+		this.effects.draw(pen, "street", true);
 		for (const actor of street) if (!behind(actor)) this.visitor(actor, door);
 		this.effects.draw(pen, "street");
 		if (door.phase === "waiting" || door.phase === "unsure") this.questionMarks();
@@ -396,8 +406,8 @@ export class Stage {
 			text,
 			x: STREET.bubble.x,
 			bottom: STREET.bubble.y,
-			toX: STREET.bouncer.x - 20,
-			toY: STREET.bouncer.y - 262,
+			toX: STREET.bouncer.x - 8,
+			toY: STREET.bouncer.y - 279,
 			width: 236,
 			size: 25,
 			shown: clamp(age / 0.16) * clamp((2.1 - age) / 0.12),
@@ -494,6 +504,7 @@ export class Stage {
 		drawYou(pen, this.you.now, time, this.typing, scene.call !== null);
 		if (heat > 0.06) this.flowBurst(flow, heat);
 
+		this.effects.draw(pen, "room", true);
 		const people = scene.actors.filter((actor) => actor.place === "room").sort((a, b) => a.y - b.y);
 		for (const actor of people) this.guest(actor);
 		const pulling = people.find((actor) => actor.state === "tugging");

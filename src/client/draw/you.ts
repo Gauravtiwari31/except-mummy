@@ -1,4 +1,4 @@
-import { bend, box, clamp, INK, mix, oval, type Pen, softBox } from "./ink.ts";
+import { bend, box, clamp, INK, mix, oval, type Pen, softBox, star } from "./ink.ts";
 import { ROOM } from "./places.ts";
 
 /** You, at the desk. Measured from where you sit. */
@@ -89,10 +89,11 @@ export function drawYou(pen: Pen, at: YouPose, time: number, typing: number, pho
 			() => {
 				sleeveAndArm(pen, 24, -84, at.farX - 8, at.farY - tap(2.4), 15);
 				pen.shape([-37, 6, -40, -40, -33, -82, -12, -102, 16, -102, 34, -84, 40, -40, 36, 6, 0, 12], { fill: INK.gold, shade: INK.red, depth: 12, seed: 3 });
-				// One stripe, washed too often.
-				pen.stroke([-38, -44, 0, -38, 39, -44], 8, INK.cream, 4);
-				pen.stroke([-39, -50, 0, -44, 39, -50], 2.6, INK.black, 5);
-				pen.stroke([-39, -38, 0, -32, 39, -38], 2.6, INK.black, 6);
+				pen.stroke([-34, -12, -20, -8, -6, -10], 2.4, INK.black, 5);
+				pen.stroke([-36, -26, -24, -23], 2.4, INK.black, 6);
+				// The college crest, slightly peeled.
+				pen.shape([4, -68, 24, -70, 25, -52, 15, -42, 5, -51], { fill: INK.cream, sharp: true, line: 3, seed: 4 });
+				pen.shape(star(15, -58, 7, 3, 5, -0.3), { fill: INK.red, sharp: true, line: 0, wobble: 0.3 });
 				pen.limb([2, -100, 6, -112], 17, INK.skin, 4, 9);
 				head(pen, at, time);
 				sleeveAndArm(pen, -20, -82, at.nearX, at.nearY - tap(0), 11);

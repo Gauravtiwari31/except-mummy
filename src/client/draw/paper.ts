@@ -106,7 +106,8 @@ export function drawBigCard(pen: Pen, card: BigCard): void {
 				card.matched,
 				card.marked * 2 - 0.7,
 			);
-			if (card.stamp !== null) drawStamp(pen, card.stamp, -66, -34, card.stampAge);
+			// Over the app's name, never over the joke.
+			if (card.stamp !== null) drawStamp(pen, card.stamp, -58, top + 9, card.stampAge);
 		},
 		(1 - shown) * -0.5 - 0.014,
 		grow * boost,
@@ -146,7 +147,6 @@ function drawStamp(pen: Pen, letIn: boolean, x: number, y: number, age: number):
 /** Your rule in chalk, with the words he has spotted underlined. */
 export function drawSlate(pen: Pen, rule: string, ping: Ping | null, marked: number, boost: number): void {
 	const { x, y, w, h } = STREET.slate;
-	const { ctx } = pen;
 	pen.at(
 		x + w / 2,
 		y,
@@ -157,8 +157,9 @@ export function drawSlate(pen: Pen, rule: string, ping: Ping | null, marked: num
 			pen.shape(box(left, 0, w, h), { fill: INK.skin, sharp: true, line: 4.5, shade: INK.black, depth: 7, seed: 11 });
 			pen.shape(box(left + 11, 11, w - 22, h - 22), { fill: INK.black, sharp: true, line: 3, seed: 12 });
 			if (pen.shadow) return;
-			ctx.fillStyle = pen.dots(INK.mint, 9, 0.06);
-			ctx.fillRect(left + 14, 14, w - 28, h - 28);
+			// Where the last rule was wiped off.
+			pen.stroke([left + 26, h - 30, left + 60, h - 34, left + 92, h - 28], 5, "#2E2824", 3);
+			pen.stroke([-left - 74, 26, -left - 46, 22, -left - 24, 27], 5, "#2E2824", 5);
 			const words = rule.trim();
 			const block = fit(words || "Everyone is welcome", {
 				width: w - 42,

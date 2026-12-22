@@ -14,7 +14,7 @@ export const STREET = {
 	bouncer: { x: 604, y: 566 },
 	card: { right: 524, bottom: 292, w: 312 },
 	slate: { x: 548, y: 26, w: 202, h: 178 },
-	bubble: { x: 626, y: 290 },
+	bubble: { x: 630, y: 273 },
 	moon: { x: 96, y: 118, r: 50 },
 } as const;
 

@@ -9,6 +9,7 @@ interface Effect {
 	panel: Panel;
 	age: number;
 	life: number;
+	behind: boolean;
 	draw(pen: Pen, age: number): void;
 }
 
@@ -21,22 +22,26 @@ export class Effects {
 		this.list = this.list.filter((effect) => effect.age < effect.life);
 	}
 
-	draw(pen: Pen, panel: Panel): void {
-		for (const effect of this.list) if (effect.panel === panel && effect.age >= 0) effect.draw(pen, effect.age);
+	/** Bursts go behind the people they are about. Everything else goes on top. */
+	draw(pen: Pen, panel: Panel, behind = false): void {
+		for (const effect of this.list) {
+			if (effect.panel === panel && effect.behind === behind && effect.age >= 0) effect.draw(pen, effect.age);
+		}
 	}
 
 	clear(): void {
 		this.list = [];
 	}
 
-	private add(panel: Panel, life: number, draw: Effect["draw"], late = 0): void {
-		this.list.push({ panel, life, draw, age: -late });
+	private add(panel: Panel, life: number, draw: Effect["draw"], late = 0, behind = false): void {
+		this.list.push({ panel, life, draw, behind, age: -late });
 	}
 
 	/** A shouted word in a starburst. */
-	shout(panel: Panel, x: number, y: number, word: string, fill: string = INK.gold, size = 46, late = 0): void {
+	shout(panel: Panel, x: number, y: number, word: string, fill: string = INK.gold, size = 46, behind = false): void {
 		const turn = (word.length % 3) * 0.07 - 0.1;
-		const reach = Math.max(widthOf(word, size, 400, FONT.title) * 0.62, size) + size * 0.7;
+		const wide = widthOf(word, size, 400, FONT.title) / 2 + size * 0.75;
+		const squash = Math.max(0.62, Math.min(1, (size * 1.5) / wide));
 		this.add(
 			panel,
 			0.85,
@@ -47,11 +52,10 @@ export class Effects {
 					x,
 					y,
 					() => {
-						const squash = Math.min(1, (size * 2.5) / reach);
 						const pulse = 1 + Math.sin(age * 34) * 0.02;
-						pen.shape(star(0, 0, reach * 1.12 * pulse, reach * 0.84, 13, 0.1, squash), { fill, sharp: true, line: 5, seed: 2, wobble: 2 });
+						pen.shape(star(0, 0, wide * 1.36 * pulse, wide * 1.02, 13, 0.1, squash), { fill, sharp: true, line: 5, seed: 2, wobble: 2 });
 						if (pen.shadow) return;
-						pen.shape(star(0, 0, reach * 0.92, reach * 0.72, 13, 0.1, squash), { fill: INK.cream, sharp: true, line: 3, seed: 5, wobble: 1.5 });
+						pen.shape(star(0, 0, wide * 1.1, wide * 0.88, 13, 0.1, squash), { fill: INK.cream, sharp: true, line: 3, seed: 5, wobble: 1.5 });
 						pen.write(word, 0, size * 0.33, { size, font: FONT.title, weight: 400, ink: INK.red, align: "center", outline: 3 });
 						pen.write(word, 0, size * 0.33, { size, font: FONT.title, weight: 400, ink: INK.red, align: "center" });
 					},
@@ -59,7 +63,8 @@ export class Effects {
 					grow,
 				);
 			},
-			late,
+			0,
+			behind,
 		);
 	}
 

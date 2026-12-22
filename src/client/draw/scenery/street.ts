@@ -10,8 +10,9 @@ export function paintStreet(pen: Pen): void {
 	rooftops(pen);
 	wires(pen);
 	wall(pen);
-	posters(pen);
 	pavement(pen);
+	lampLight(pen);
+	posters(pen);
 	lamp(pen);
 	house(pen);
 	doorway(pen);
@@ -115,7 +116,7 @@ function wall(pen: Pen): void {
 	// Plaster that fell off years ago.
 	for (const [x, y, w] of [
 		[-120, 452, 74],
-		[262, 366, 62],
+		[148, 466, 62],
 		[486, 462, 60],
 	] as const) {
 		pen.shape([x, y, x + w * 0.3, y - 14, x + w * 0.8, y - 8, x + w, y + 12, x + w * 0.7, y + 30, x + w * 0.2, y + 26], {
@@ -129,7 +130,7 @@ function wall(pen: Pen): void {
 	}
 
 	for (const [x, y] of [
-		[122, 386],
+		[300, 380],
 		[-190, 420],
 	] as const) {
 		pen.write("STICK NO BILLS", x, y, { size: 36, weight: 700, ink: INK.red, align: "center" });
@@ -177,16 +178,16 @@ function posters(pen: Pen): void {
 		line("Attention.", 38, 17);
 		line("Last seen Monday", 53, 15);
 	});
-	poster(222, 446, 96, 112, 0.045, INK.gold, () => {
-		title("CIRCUS", -26, 27);
+	poster(228, 450, 96, 110, 0.045, INK.red, () => {
+		title("CIRCUS", -24, 27, INK.cream);
 		icon("🐘", 8, 58);
-		line("EVERY NIGHT", 49, 17, INK.red);
+		line("EVERY NIGHT", 48, 17, INK.cream);
 	});
-	poster(-96, 400, 92, 100, 0.07, INK.red, () => {
-		title("TEA", -16, 34, INK.cream);
+	poster(-96, 400, 92, 100, 0.07, INK.gold, () => {
+		title("TEA", -16, 34);
 		icon("🍵", 18, 52);
 	});
-	poster(392, 420, 78, 98, -0.035, INK.cream, () => {
+	poster(398, 448, 78, 98, -0.035, INK.cream, () => {
 		title("SLEEP", -22, 24);
 		line("8 hours.", 2, 18, INK.red);
 		line("Never", 22, 17);
@@ -208,18 +209,24 @@ function pavement(pen: Pen): void {
 	ctx.fillRect(-spare, kerb + 17, width + spare, 40);
 }
 
-function lamp(pen: Pen): void {
+const LAMP = { x: 172, y: 268 };
+
+/** Light, printed as dots over whatever is behind it. */
+function lampLight(pen: Pen): void {
 	const { ctx } = pen;
-	const [headX, headY] = [172, 268];
-	// Light, printed as dots over whatever is behind it.
+	const { x, y } = LAMP;
 	ctx.beginPath();
-	ctx.moveTo(headX - 24, headY + 8);
-	ctx.lineTo(headX + 26, headY + 4);
-	ctx.lineTo(headX + 170, 560);
-	ctx.lineTo(headX - 120, 572);
+	ctx.moveTo(x - 24, y + 8);
+	ctx.lineTo(x + 26, y + 4);
+	ctx.lineTo(x + 170, 560);
+	ctx.lineTo(x - 120, 572);
 	ctx.closePath();
 	ctx.fillStyle = pen.dots(INK.gold, 7, 0.4);
 	ctx.fill();
+}
+
+function lamp(pen: Pen): void {
+	const { x: headX, y: headY } = LAMP;
 	pen.limb([128, 566, 122, 420, 108, 262, 134, 238, 166, 250], 7, INK.teal, 3.5);
 	pen.shape(box(108, 548, 40, 20), { fill: INK.teal, sharp: true, shade: INK.black, depth: 12 });
 	pen.shape([headX - 32, headY + 8, headX - 16, headY - 18, headX + 12, headY - 22, headX + 32, headY + 2], {
