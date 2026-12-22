@@ -3,6 +3,7 @@ dist/
 .cloudflare/
 .wrangler/
 .output/
+.preview/
 
 # secrets
 .dev.vars*

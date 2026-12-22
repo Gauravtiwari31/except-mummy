@@ -7,6 +7,7 @@
 	"scripts": {
 		"dev": "cf dev",
 		"build": "cf build",
+		"preview": "node scripts/preview.mjs",
 		"deploy": "cf deploy",
 		"types": "cf workers types",
 		"typecheck": "tsc -p tsconfig.client.json && tsc -p tsconfig.server.json && tsc -p tsconfig.node.json",
