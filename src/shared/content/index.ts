@@ -4,4 +4,5 @@ export { BOUNCER_IDS, BOUNCERS, bouncerSays } from "./bouncers.ts";
 export { backupDoor } from "./keywords.ts";
 export { describePing } from "./make.ts";
 export { REELS } from "./reels.ts";
+export { savedWave } from "./saved.ts";
 export { SHIFT_IDS, SHIFTS } from "./shifts/index.ts";

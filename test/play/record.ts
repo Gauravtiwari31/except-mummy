@@ -20,7 +20,10 @@ for (const shift of Object.values(SHIFTS)) {
 	const bouncer = shift.bouncer === "choose" ? "pintu" : shift.bouncer;
 	const first = FIRST_RULE[shift.id];
 	const great = GREAT_RULE[shift.id];
-	const second = laterWave(shift, 2, first);
+	// Both hand-picked waves, where there are two.
+	const second = [...laterWave(shift, 2, first, 0), ...laterWave(shift, 2, first, 1)].filter(
+		({ id }, i, all) => all.findIndex((other) => other.id === id) === i,
+	);
 	const meets: [rule: string, pings: PingFace[]][] = [
 		[first, [...shift.openers, ...second, ...laterWave(shift, 3, first)]],
 		[great, [...second, ...laterWave(shift, 3, great)]],

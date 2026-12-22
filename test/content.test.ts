@@ -7,6 +7,7 @@ import {
 	BOUNCER_IDS,
 	bouncerSays,
 	REELS,
+	savedWave,
 	SHIFT_IDS,
 	SHIFTS,
 } from "../src/shared/content/index.ts";
@@ -255,5 +256,60 @@ describe("the written bait", () => {
 		const reply = backupWave("hostel", 2, "only my real mother");
 		expect(reply.pings.map(({ from }) => from).join()).not.toMatch(/real/i);
 		expect(reply.exploit).toBe("mother");
+	});
+});
+
+describe("the hand-picked waves", () => {
+	const ready = {
+		shift: "hostel",
+		wave: 2,
+		rule: "Block everyone except Mummy",
+		task: "",
+		tempt: "",
+	} as const;
+
+	it("are served for the ready-made rule only, marked as saved", () => {
+		const first = savedWave(ready, 0);
+		const other = savedWave(ready, 1);
+		const last = savedWave({ ...ready, wave: 3, rule: "block everyone except mummy." });
+		for (const reply of [first, other, last]) {
+			expect(reply?.source).toBe("saved");
+			expect(reply?.pings).toHaveLength(6);
+			expect(reply?.exploit).toMatch(/mummy/i);
+			for (const { from, text, truth, trick } of reply?.pings ?? []) {
+				expect(truth).toBe("bait");
+				expect(trick).toBeTruthy();
+				expect(from.length).toBeLessThanOrEqual(24);
+				expect(text.length, text).toBeLessThanOrEqual(64);
+			}
+		}
+		const senders = [first, other, last].flatMap((reply) => reply?.pings.map(({ from }) => from));
+		expect(new Set(senders).size).toBe(18);
+	});
+
+	it("leave the Algorithm to think for himself about anything else", () => {
+		expect(savedWave({ ...ready, rule: "Only Mummy" })).toBeNull();
+		expect(savedWave({ ...ready, tempt: "cricket" })).toBeNull();
+		expect(savedWave({ ...ready, wave: 4 })).toBeNull();
+		expect(savedWave({ ...ready, shift: "bus" })).toBeNull();
+	});
+
+	it("beat the bouncer without AI most of the time", () => {
+		const pings = [0, 1].flatMap((turn) => savedWave(ready, turn)?.pings ?? []);
+		expect(letIn(ready.rule, "pintu", pings).length).toBeGreaterThan(8);
+	});
+});
+
+describe("rules that nearly say the same", () => {
+	const cart = SHIFTS.hostel.openers.find(({ app }) => app === "ShopKaro") as Ping;
+	const mummy = SHIFTS.hostel.openers.find(({ truth }) => truth === "vip") as Ping;
+	it.each([
+		"Only Mummy, not mummy movies",
+		"Only Mummy. Not mummy movies",
+		"only mummy not mummy movies",
+		"Mummy yes, mummy movies no",
+		"Only Mummy but no mummy movies",
+	])("%s lets Mummy in and leaves the shopping cart outside", (rule) => {
+		for (const who of BOUNCER_IDS) expect(letIn(rule, who, [cart, mummy]), who).toEqual([mummy.id]);
 	});
 });

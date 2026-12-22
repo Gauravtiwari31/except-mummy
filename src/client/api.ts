@@ -6,7 +6,7 @@ import type {
 	WaveReply,
 	WaveRequest,
 } from "../shared/contract.ts";
-import { backupDoor, backupWave, WAVE_SIZE } from "../shared/content/index.ts";
+import { backupDoor, backupWave, savedWave, WAVE_SIZE } from "../shared/content/index.ts";
 import { saved } from "./store.ts";
 
 /** Talks to our server. Neither function ever fails: without an answer the browser uses the same backup as the server. */
@@ -108,7 +108,15 @@ const isPing = (ping: Ping): boolean =>
 		ping.revealIcon,
 	].every(isText) && ping.truth === "bait";
 
+/** Somebody who plays the same evening again gets the other hand-picked wave. */
+let turn = Math.floor(Math.random() * 2);
+
 export async function askWave(request: WaveRequest): Promise<WaveReply> {
+	const picked = savedWave(request, turn);
+	if (picked) {
+		if (request.wave === 2) turn += 1;
+		return picked;
+	}
 	const short = (lines: string[]) => lines.slice(-8).map((line) => line.slice(0, 200));
 	try {
 		const reply = (await ask("wave", {

@@ -12,7 +12,7 @@ import type {
 	WorldEvent,
 	WorldInput,
 } from "../../src/shared/contract.ts";
-import { backupDoor, backupWave, SHIFTS } from "../../src/shared/content/index.ts";
+import { backupDoor, backupWave, savedWave, SHIFTS } from "../../src/shared/content/index.ts";
 import type { Habits } from "./habits.ts";
 
 const STEP = 1 / 60;
@@ -64,12 +64,12 @@ export const cardKey = (bouncer: BouncerId, rule: string, { app, from, text }: P
 	[bouncer, rule, app, from, text].join(" | ");
 
 /** The wave the game sends without AI. Like the real one, it was written for the rule before the last change. */
-export function laterWave(shift: Shift, wave: number, rule: string): Ping[] {
+export function laterWave(shift: Shift, wave: number, rule: string, seed = 0): Ping[] {
 	const { laterVips } = shift;
-	return mixWave(
-		backupWave(shift.id, wave, rule).pings,
-		laterVips[(wave - 2) % laterVips.length] ?? [],
-	);
+	const reply =
+		savedWave({ shift: shift.id, wave, rule, task: "", tempt: "" }, seed) ??
+		backupWave(shift.id, wave, rule);
+	return mixWave(reply.pings, laterVips[(wave - 2) % laterVips.length] ?? []);
 }
 
 export async function play(
@@ -149,7 +149,7 @@ export async function play(
 			if (event.type === "wave-over") {
 				wave += 1;
 				dealtWith = 0;
-				const pings = laterWave(shift, wave, world.view.rule);
+				const pings = laterWave(shift, wave, world.view.rule, seed);
 				waveSize = pings.length;
 				world.setRule(rules[Math.min(wave, rules.length) - 1]);
 				world.startWave(pings);
