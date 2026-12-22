@@ -112,8 +112,9 @@ export function slateEditor({ rule, wordLimit, go, examples = [], onDone }: Slat
 			button.dataset.look = look;
 			print(button, tooMany > 0 ? STOP : mainButton);
 		}
-		// Long rules get smaller letters, so that they always fit.
-		board.dataset.size = text.length > 100 ? "small" : text.length > 52 ? "medium" : "large";
+		// Long rules get smaller letters, so that they always fit. A phone fits fewer.
+		const fits = matchMedia("(max-width: 560px)").matches ? 32 : 52;
+		board.dataset.size = text.length > fits * 1.9 ? "small" : text.length > fits ? "medium" : "large";
 		scrollTogether();
 	};
 	const scrollTogether = () => {

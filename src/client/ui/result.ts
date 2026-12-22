@@ -207,7 +207,13 @@ export function resultScreen(result: ShiftResult): Screen<Choice> {
 					button("Copy result", copyAs(share, "Copied. Send it to someone who should be working.")),
 				),
 				told,
-				h("div", { class: "buttons" }, main, button("All evenings", leave("home"))),
+				h(
+					"div",
+					{ class: "buttons" },
+					main,
+					forward === "next" && button("Play again", leave("again")),
+					button("All evenings", leave("home")),
+				),
 			),
 			h(
 				"div",
