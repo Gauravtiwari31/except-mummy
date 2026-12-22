@@ -32,7 +32,7 @@ export const hackathon: Place = {
 		board(pen);
 		for (const [i, x] of [62, 86, 110, 482, 505].entries()) can(pen, x, 370, [INK.mint, INK.gold, INK.cream][i % 3] ?? INK.mint);
 		roomFloor(pen, INK.indigo, INK.gold);
-		lastSlice(pen);
+		pen.at(-28, 0, () => lastSlice(pen));
 		beanBag(pen);
 		roomDoor(pen, INK.gold, INK.teal);
 	},

@@ -657,7 +657,7 @@ export class Stage {
 		drawPile(pen, this.pages.landed, this.pages.hit);
 		drawLaptop(pen, { task, work: view.work, focus, flow, time, bump: this.workBump });
 		if (scene.chai > 0) drawChai(pen, 280, 428, time, 1.1);
-		if (place.light) place.light(pen, focus, time);
+		if (place.light) place.light(pen, focus, this.still.matches ? 0 : time);
 		else drawLamp(pen, focus);
 		drawYou(pen, this.you.now, time, this.typing, this.keys, scene.call !== null);
 		if (heat > 0.06) this.flowBurst(flow, heat);
