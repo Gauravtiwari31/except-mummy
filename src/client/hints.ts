@@ -30,8 +30,7 @@ export class Hints {
 		if (!learned.has("shout") && losing && view.oyes > 0 && !view.focusing) {
 			return { at: "stamp", text: touch ? "Tap him to overrule" : "Press E to overrule him" };
 		}
-		const started = this.teaching && view.wave === 1 && !scene.clockStopped;
-		if (started && !learned.has("work")) {
+		if (this.teaching && view.wave === 1 && !learned.has("work")) {
 			return { at: "laptop", text: touch ? "Hold here to work" : "Hold SPACE to work" };
 		}
 		return null;

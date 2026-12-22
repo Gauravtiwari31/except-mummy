@@ -59,6 +59,12 @@ export interface BigCard {
 	/** The stamp, and how long ago it came down. */
 	stamp: boolean | null;
 	stampAge: number;
+	/** The player shouted, and the stamp turns over. */
+	flipped: boolean;
+	/** Small print under the stamp: how sure he was. */
+	sure: string;
+	/** He can't decide: both stamps hover over the card. Seconds so far, or null. */
+	torn: number | null;
 	/** Larger letters for small screens. */
 	boost: number;
 	/** The visitor's hand, where the card comes from. */
@@ -107,7 +113,11 @@ export function drawBigCard(pen: Pen, card: BigCard): void {
 				card.marked * 2 - 0.7,
 			);
 			// Over the app's name, never over the joke.
-			if (card.stamp !== null) drawStamp(pen, card.stamp, -58, top + 9, card.stampAge);
+			if (card.torn !== null) hesitate(pen, -58, top + 9, card.torn);
+			if (card.stamp === null) return;
+			if (card.flipped) turnOver(pen, card.stamp, -58, top + 9, card.stampAge);
+			else drawStamp(pen, card.stamp, -58, top + 9, card.stampAge);
+			drawSure(pen, card.sure, -58, top + 57, card.stampAge);
 		},
 		(1 - shown) * -0.5 - 0.014,
 		grow * boost,
@@ -141,6 +151,39 @@ function drawStamp(pen: Pen, letIn: boolean, x: number, y: number, age: number):
 		},
 		letIn ? -0.13 : 0.15,
 		size,
+	);
+}
+
+/** IN? OUT? IN? The stamp comes down, thinks better of it, and goes up again. */
+function hesitate(pen: Pen, x: number, y: number, t: number): void {
+	const swing = Math.sin(t * 11);
+	const letIn = swing > 0;
+	pen.ctx.globalAlpha = 0.45 + Math.abs(swing) * 0.4;
+	pen.at(x, y - 26 * (1 - Math.abs(swing)), () => drawStamp(pen, letIn, 0, 0, 9), swing * 0.12, 1.12);
+	pen.ctx.globalAlpha = 1;
+}
+
+/** "Oye!" The old stamp turns over like a coin, and the new one is on its back. */
+function turnOver(pen: Pen, letIn: boolean, x: number, y: number, age: number): void {
+	const turn = clamp(age / 0.34);
+	const width = Math.max(0.04, Math.abs(Math.cos(turn * Math.PI)));
+	const lift = Math.sin(turn * Math.PI) * 40;
+	pen.at(x, y - lift, () => drawStamp(pen, turn < 0.5 ? !letIn : letIn, 0, 0, turn < 1 ? 9 : age - 0.21), 0, turn < 1 ? width * 1.25 : 1, 1 + lift / 130);
+}
+
+/** How sure he is, on a little strip that slides out from under the stamp. */
+function drawSure(pen: Pen, text: string, x: number, y: number, age: number): void {
+	const out = clamp((age - 0.16) / 0.14);
+	if (out <= 0 || !text) return;
+	const w = widthOf(text, 21, 700) + 20;
+	pen.at(
+		Math.min(x, 16 - w / 2),
+		y - 12 * (1 - out),
+		() => {
+			pen.shape(box(-w / 2, -14, w, 27), { fill: INK.gold, sharp: true, line: 3.5, seed: 6, slip: 0 });
+			pen.write(text, 0, 7, { size: 21, weight: 700, align: "center" });
+		},
+		-0.03,
 	);
 }
 

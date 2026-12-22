@@ -92,6 +92,8 @@ export interface Verdict {
 	id: string;
 	/** 0 to 1: how likely this bouncer is to let it in. 0.5 and above means in. */
 	p: number;
+	/** True when keywords decided and no AI was asked. Then `p` must never be shown as a number. */
+	guess?: boolean;
 }
 export interface DoorReply {
 	source: Source;
@@ -185,6 +187,8 @@ export interface Decision {
 	letIn: boolean;
 	/** The player shouted "Oye!" and turned it round. */
 	flipped: boolean;
+	/** Keywords decided, not an AI, so `p` must not be shown as a number. */
+	guess?: boolean;
 }
 
 /** What happened in one shift, for the Algorithm and the result screen. */

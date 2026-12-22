@@ -68,6 +68,7 @@ export class ShiftRun {
 	private spare: WaveReply | null = null;
 	private lastRule: string | undefined;
 	private tugBeat = 0;
+	private working = false;
 	private readonly steps = new Map<string, number>();
 
 	constructor(kit: Kit, start: Start) {
@@ -87,8 +88,9 @@ export class ShiftRun {
 			...(endless ? { waves: Number.POSITIVE_INFINITY, minutesPerWave: 20 } : {}),
 			ask: async (words, faces) => {
 				const { source, verdicts } = await kit.api.askDoor(setup.bouncer, words, faces);
-				this.noteSource(source === "backup");
-				return verdicts;
+				const guess = source === "backup";
+				this.noteSource(guess);
+				return guess ? verdicts.map((verdict) => ({ ...verdict, guess })) : verdicts;
 			},
 		});
 		kit.stage.open(shift, setup.bouncer);
@@ -130,6 +132,11 @@ export class ShiftRun {
 		if (trap && dodges !== undefined && trap.dodgesLeft < dodges) play("dodge");
 
 		const { view, scene } = world;
+		if (view.focusing && !this.working) {
+			stage.press();
+			play("tap");
+		}
+		this.working = view.focusing;
 		screens.status(view);
 		muffle(view.focusing);
 		setMusic(Math.min(1, Math.max(0, 1.3 - view.minutesLeft / 28)), view.focusing);

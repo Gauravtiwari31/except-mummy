@@ -1,4 +1,4 @@
-import type { Ping, PingFace, ShiftLog, Vip, WorldEvent, WorldInput, WorldView } from "../../shared/contract.ts";
+import type { Ping, PingFace, ShiftLog, Verdict, Vip, WorldEvent, WorldInput, WorldView } from "../../shared/contract.ts";
 import { createRandom, type Random } from "./random.ts";
 import type { Actor, ActorState, Door, DoorPhase, GameWorld, GameWorldOptions, Scene } from "./scene.ts";
 import { TUNING as T } from "./tuning.ts";
@@ -45,6 +45,8 @@ class ShiftWorld implements GameWorld {
 	private readonly waves: number;
 	/** How likely each ping is to get in, by the id of the ping it is judged as. */
 	private readonly verdicts = new Map<string, number>();
+	/** Those of them that no AI had a say in. */
+	private readonly guesses = new Set<string>();
 	/** Goes up with every rule, so a late answer about an old rule is ignored. */
 	private ruleNumber = 0;
 	private rule: string;
@@ -69,8 +71,6 @@ class ShiftWorld implements GameWorld {
 	private rest = 0;
 	/** Seconds in which nobody may bother you, just after The Scroll. */
 	private peace = 0;
-	/** On the first evening nothing counts until one ping has been dealt with. */
-	private watching: boolean;
 	private shouted = false;
 	private flicks: Flick[] = [];
 
@@ -79,12 +79,11 @@ class ShiftWorld implements GameWorld {
 		this.random = createRandom(options.seed);
 		this.waves = options.waves ?? T.waves;
 		this.wave = (options.firstWave ?? 1) - 1;
-		this.watching = options.shift.id === "hostel" && this.wave === 0;
 		this.rule = options.rule;
 		this.scene = {
 			time: 0,
 			actors: [],
-			door: { phase: "empty", t: 0, actor: null, letIn: null, flipped: false, matched: [] },
+			door: { phase: "empty", t: 0, actor: null, letIn: null, flipped: false, matched: [], sure: null },
 			trap: null,
 			call: null,
 			chai: 0,
@@ -92,6 +91,7 @@ class ShiftWorld implements GameWorld {
 			elapsed: 0,
 			minutes: options.shift.minutes,
 			clockStopped: true,
+			lesson: options.shift.id === "hostel" && this.wave === 0,
 			phase: "idle",
 		};
 	}
@@ -186,9 +186,10 @@ class ShiftWorld implements GameWorld {
 		for (const flick of this.flicks) this.flickOut(flick);
 		if (this.peace === 0) this.stepDoor(dt);
 		this.stepCall(dt);
-		if (this.watching) return;
 
+		// Work counts from the first second. The clock waits until one visitor has been dealt with.
 		this.stepWork(dt, input.focus);
+		if (scene.lesson) return;
 		scene.clockStopped = scene.door.phase === "waiting" && !scene.call;
 		if (scene.call) this.passTime((dt * T.call.minutes) / T.call.lasts);
 		else if (!scene.clockStopped) this.passTime(dt * T.clock.minutesPerSecond);
@@ -202,7 +203,7 @@ class ShiftWorld implements GameWorld {
 		this.focusing = wantsFocus && !tugged && !scene.call;
 		if (wantsFocus) this.lookingUp = 0;
 		else {
-			if (this.lookingUp === 0) this.log.looksUp = (this.log.looksUp ?? 0) + 1;
+			if (this.lookingUp === 0 && !scene.lesson) this.log.looksUp = (this.log.looksUp ?? 0) + 1;
 			this.lookingUp += dt;
 		}
 
@@ -289,19 +290,24 @@ class ShiftWorld implements GameWorld {
 		if (pings.length === 0) return;
 		if (rule.trim() === "") {
 			// No rule, no bouncer. Nobody needs an AI for that.
-			for (const ping of pings) this.verdicts.set(ping.id, 1);
+			for (const ping of pings) {
+				this.verdicts.set(ping.id, 1);
+				this.guesses.add(ping.id);
+			}
 			return;
 		}
-		const store = (answers: Map<string, number>): void => {
+		const store = (answers: Map<string, Verdict>): void => {
 			if (ruleNumber !== this.ruleNumber) return;
 			for (const ping of pings) {
-				const p = answers.get(ping.id);
-				const usable = p !== undefined && Number.isFinite(p);
-				this.verdicts.set(ping.id, usable ? Math.min(1, Math.max(0, p)) : guess(rule, ping));
+				const answer = answers.get(ping.id);
+				const usable = answer !== undefined && Number.isFinite(answer.p);
+				this.verdicts.set(ping.id, usable ? Math.min(1, Math.max(0, answer.p)) : guess(rule, ping));
+				if (usable && !answer.guess) this.guesses.delete(ping.id);
+				else this.guesses.add(ping.id);
 			}
 		};
 		this.options.ask(rule, pings.map(faceOf)).then(
-			(verdicts) => store(new Map(verdicts.map(({ id, p }) => [id, p]))),
+			(verdicts) => store(new Map(verdicts.map((verdict) => [verdict.id, verdict]))),
 			() => store(new Map()),
 		);
 	}
@@ -367,7 +373,9 @@ class ShiftWorld implements GameWorld {
 		this.ruleNumber += 1;
 		for (const { judgedAs, state } of this.scene.actors) {
 			if (state !== "queue" && state !== "door") continue;
-			if (!this.verdicts.has(judgedAs.id)) this.verdicts.set(judgedAs.id, guess(this.rule, judgedAs));
+			if (this.verdicts.has(judgedAs.id)) continue;
+			this.verdicts.set(judgedAs.id, guess(this.rule, judgedAs));
+			this.guesses.add(judgedAs.id);
 		}
 	}
 
@@ -400,6 +408,7 @@ class ShiftWorld implements GameWorld {
 	private stamp(door: Door, actor: Actor): void {
 		const p = this.verdictOn(actor) ?? 0;
 		door.letIn = p >= T.verdict.letIn !== door.flipped;
+		door.sure = this.guesses.has(actor.judgedAs.id) ? null : Math.max(p, 1 - p);
 		this.goTo(door, "stamped");
 		this.events.push({
 			type: "decided",
@@ -428,9 +437,9 @@ class ShiftWorld implements GameWorld {
 		const { ping } = actor;
 		const isReminder = actor.judgedAs !== ping;
 		const letIn = door.letIn === true;
-		this.watching = false;
+		this.scene.lesson = false;
 		if (!isReminder) {
-			this.log.decisions?.push({ ping, p: this.verdictOn(actor) ?? 0, letIn, flipped: door.flipped });
+			this.log.decisions?.push({ ping, p: this.verdictOn(actor) ?? 0, letIn, flipped: door.flipped, ...(door.sure === null && { guess: true }) });
 		}
 		if (letIn) {
 			if (!isReminder) this.log.letIn.push(ping);

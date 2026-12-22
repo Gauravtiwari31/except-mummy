@@ -70,6 +70,9 @@ export class Stage {
 	private flowShown = 0;
 	private lastKick = "";
 	private ending: "done" | "beaten" | null = null;
+	/** How dark the street gets. Half as dark while the first visitor is being judged. */
+	private dusk = 1;
+	private sweatIn = 0;
 
 	constructor(canvas: HTMLCanvasElement) {
 		const ctx = canvas.getContext("2d", { alpha: false });
@@ -90,6 +93,15 @@ export class Stage {
 		this.says = { text: "", age: 9, count: 0 };
 		this.lastKick = "";
 		this.ending = null;
+		this.dusk = 0.4;
+	}
+
+	/** The key went down. Something has to show it in the very next frame. */
+	press(): void {
+		this.focus = Math.max(this.focus, 0.45);
+		this.typing = 1;
+		this.workBump = Math.max(this.workBump, 0.45);
+		this.effects.spark("room", ROOM.screen.x + ROOM.screen.w / 2, ROOM.screen.y + ROOM.screen.h / 2);
 	}
 
 	/** Fits the canvas to its own box. Cheap when nothing changed. */
@@ -292,12 +304,19 @@ export class Stage {
 		this.focus = towards(this.focus, view.focusing ? 1 : 0, view.focusing ? 9 : 13);
 		this.typing = towards(this.typing, view.focusing ? 1 : 0, 14);
 		this.flowShown = towards(this.flowShown, view.flow, 8);
+		this.dusk = towards(this.dusk, scene.lesson ? 0.4 : 1, 5);
 		this.shake = Math.max(0, this.shake - dt * 34);
 		this.clockShake = Math.max(0, this.clockShake - dt * 1.6);
 		this.workBump = Math.max(0, this.workBump - dt * 2.2);
 		this.pleased = Math.max(0, this.pleased - dt);
 		this.stampAge += dt;
 		this.says.age += dt;
+
+		this.sweatIn -= dt;
+		if (door.phase === "unsure" && this.sweatIn <= 0) {
+			this.sweatIn = 0.16;
+			this.effects.sweat("street", STREET.bouncer.x, STREET.bouncer.y - 292, Math.sin(this.time * 40) > 0 ? 1 : -1);
+		}
 
 		const { actor } = door;
 		const near = actor !== null && actor.state === "door" && actor.x > STREET_DOOR - TUNING.street.gap;
@@ -334,8 +353,22 @@ export class Stage {
 					lookX: -0.8 - along,
 				};
 			}
+			case "unsure": {
+				// The slate, the card, the slate again. It does not help.
+				const look = Math.sin(t * 11);
+				return {
+					...POSES.puzzled,
+					frontX: 30 - look * 46,
+					frontY: -178 - Math.abs(look) * 34,
+					backX: POSES.puzzled.backX + Math.sin(this.time * 26) * 9,
+					lookX: look * 2,
+					lookY: look > 0 ? 1 : -2,
+					lean: look * 0.09,
+					x: Math.sin(t * 31) * 3,
+					squash: 0.95,
+				};
+			}
 			case "waiting":
-			case "unsure":
 				return { ...POSES.puzzled, backX: POSES.puzzled.backX + Math.sin(this.time * 19) * 7 };
 			case "stamped":
 			case "acting":
@@ -365,9 +398,11 @@ export class Stage {
 		if (focus < 0.99) this.streetPeople(scene, view);
 		if (focus <= 0.01) return;
 		// The street sinks into ink. Shapes stay, faces and words don't.
-		ctx.globalAlpha = focus * 0.95;
+		ctx.globalAlpha = focus * 0.95 * this.dusk;
 		ctx.fillStyle = "#121A29";
 		ctx.fillRect(-STREET.spare, -STREET.spare, STREET.width + STREET.spare, STREET.height + STREET.spare);
+		ctx.globalAlpha = 1;
+		if (this.dusk < 0.7) return;
 		ctx.globalAlpha = focus;
 		ctx.fillStyle = pen.dots(INK.indigo, 9, 0.3);
 		ctx.fillRect(-STREET.spare, STREET.pavement, STREET.width + STREET.spare, 200);
@@ -400,6 +435,9 @@ export class Stage {
 				marked,
 				stamp: stamped ? door.letIn : null,
 				stampAge: this.stampAge,
+				flipped: door.flipped,
+				sure: stamped ? sureness(door) : "",
+				torn: door.phase === "unsure" ? door.t : null,
 				boost: this.layout.boost,
 				hand: [judged.x + 40, judged.y - 92],
 			});
@@ -680,6 +718,12 @@ function pick(words: readonly string[], id: string): string {
 	let sum = 0;
 	for (const letter of id) sum = (sum * 31 + (letter.codePointAt(0) ?? 0)) % 9973;
 	return words[sum % words.length] ?? "";
+}
+
+/** Straight from the AI, or honest about there being none. */
+function sureness({ sure, flipped }: Door): string {
+	if (sure === null) return flipped ? "was guessing" : "guessing";
+	return `${flipped ? "was " : ""}${Math.round(sure * 100)}% sure`;
 }
 
 /** The red number on an app. Groups are proud of theirs. */

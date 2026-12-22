@@ -141,6 +141,34 @@ describe("the door", () => {
 		expect(decided).toMatchObject({ letIn: true });
 	});
 
+	it("says how sure he is, whichever way he decides, and never invents a number", async () => {
+		const sure = async (ask: AskDoor): Promise<unknown> => {
+			const world = make({ ask });
+			world.startWave([junk]);
+			await settle();
+			until(world, "decided");
+			return world.scene.door.sure;
+		};
+		expect(await sure(always(0.1))).toBeCloseTo(0.9);
+		expect(await sure(always(0.8))).toBeCloseTo(0.8);
+		expect(await sure(() => Promise.reject(new Error("offline")))).toBeNull();
+		expect(await sure((_, faces) => Promise.resolve(faces.map(({ id }) => ({ id, p: 0.1, guess: true }))))).toBeNull();
+	});
+
+	it("lets you work from the first second, while the clock waits for the first visitor", async () => {
+		const world = make({ ask: always(0.1) });
+		world.startWave(shift.openers);
+		await settle();
+		world.update(1 / 60, { ...idle, focus: true });
+		expect(world.view.focusing).toBe(true);
+		for (let t = 0; t < 2; t += 1 / 60) world.update(1 / 60, { ...idle, focus: true });
+		expect(world.view.work).toBeGreaterThan(0.01);
+		expect(world.view.minutesLeft).toBe(shift.minutes);
+		until(world, "decided");
+		for (let t = 0; t < 6; t += 1 / 60) world.update(1 / 60, idle);
+		expect(world.view.minutesLeft).toBeLessThan(shift.minutes);
+	});
+
 	it("hesitates when he is not sure", async () => {
 		const world = make({ ask: always(0.55) });
 		world.startWave([junk]);

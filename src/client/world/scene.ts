@@ -60,6 +60,8 @@ export interface Door {
 	letIn: boolean | null;
 	flipped: boolean;
 	matched: string[];
+	/** How sure he is of the stamp, 0.5 to 1. Null when nobody asked an AI. */
+	sure: number | null;
 }
 
 export interface Trap {
@@ -98,6 +100,8 @@ export interface Scene {
 	elapsed: number;
 	minutes: number;
 	clockStopped: boolean;
+	/** The very first visitor of the first evening. He is judged with the lights on and the clock stopped. */
+	lesson: boolean;
 	/** "idle" is before a wave and between waves. */
 	phase: "idle" | "wave" | "over";
 }

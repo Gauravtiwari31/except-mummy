@@ -84,6 +84,28 @@ export class Effects {
 		);
 	}
 
+	/** Short thick lines all round, for a key that has just gone down. */
+	spark(panel: Panel, x: number, y: number): void {
+		this.add(panel, 0.22, (pen, age) => {
+			const out = easeOut(age / 0.22);
+			for (let i = 0; i < 12; i++) {
+				const a = (i / 12) * Math.PI * 2 + 0.2;
+				const [cos, sin] = [Math.cos(a) * 1.25, Math.sin(a)];
+				const [from, to] = [92 + out * 34, 112 + out * 62];
+				pen.stroke([x + cos * from, y + sin * from, x + cos * to, y + sin * to], 8 * (1 - out) + 2, INK.gold, i);
+			}
+		});
+	}
+
+	/** Sweat, flying off somebody who is thinking hard. */
+	sweat(panel: Panel, x: number, y: number, side: number): void {
+		this.add(panel, 0.5, (pen, age) => {
+			if (pen.shadow) return;
+			const [dx, dy] = [x + side * (14 + age * 120), y - age * 130 + age * age * 420];
+			pen.shape([dx, dy - 13, dx + 7, dy + 3, dx, dy + 9, dx - 7, dy + 3], { fill: INK.mint, line: 3, seed: 2 });
+		});
+	}
+
 	/** Speed lines around a hit. */
 	impact(panel: Panel, x: number, y: number): void {
 		this.add(panel, 0.2, (pen, age) => {
