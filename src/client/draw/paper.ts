@@ -192,13 +192,14 @@ export function drawBubble(
 ): void {
 	const { text, x, bottom, toX, toY, width, size, shown, name } = bubble;
 	if (shown <= 0.02 || !text || pen.shadow) return;
-	const block = fit(text, { width: width - 32, lines: bubble.lines ?? 2, size, smallest: 16, weight: 600 });
+	const block = fit(text, { width: width - 32, lines: bubble.lines ?? 2, size, smallest: 19, weight: 600 });
 	const step = block.size * 1.05;
 	const nameSpace = name ? 25 : 0;
 	const widest = Math.max(...block.lines.map((line) => widthOf(line, block.size, 600)), name ? widthOf(name, 19, 700) : 0);
 	const w = Math.max(70, widest + 34);
 	const h = block.lines.length * step + 20 + nameSpace;
-	const grow = pop(shown, 2.2);
+	// It never starts from nothing: a tiny bubble with tiny words looks like a mistake.
+	const grow = 0.7 + 0.3 * pop(shown, 2.2);
 	pen.at(
 		toX,
 		toY,

@@ -32,5 +32,6 @@ export const ROOM = {
 	seat: { x: 206, y: 470 },
 	/** The sleeve that everybody pulls. */
 	sleeve: { x: 184, y: 420 },
-	ribbon: { x: 392, y: 254 },
+	/** On the front of the desk, clear of the screen and of everything that bursts above it. */
+	ribbon: { x: 330, y: 492 },
 } as const;

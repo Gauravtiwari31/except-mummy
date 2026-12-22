@@ -36,6 +36,8 @@ export class Scroll {
 	private rest = 0;
 	private time = 0;
 	private flat: { minutes: number; left: number } | null = null;
+	/** Where the tallest caption starts, and for which window that was worked out. */
+	private caption = { top: 0, w: 0, h: 0 };
 
 	constructor(parent: HTMLElement) {
 		const ctx = this.canvas.getContext("2d");
@@ -71,6 +73,7 @@ export class Scroll {
 			.sort((a, b) => a.order - b.order)
 			.map(({ reel }) => reel);
 		this.place = this.from = this.rest = this.time = 0;
+		this.caption.w = 0;
 		this.flat = null;
 		this.held = false;
 		this.button.hidden = false;
@@ -192,13 +195,27 @@ export class Scroll {
 			Math.sin(time * 5 + index) * 0.09,
 		);
 
-		const width = Math.min(w - 32, 760);
-		const title = fit(reel.title, { width, lines: 3, size: clamp(unit * 0.115, 32, 62), smallest: 24, weight: 700 });
-		const step = title.size * 1.02;
-		const top = h - 78 - title.lines.length * step;
+		const { title, step, top } = this.words(reel, w, h);
 		title.lines.forEach((line, i) => pen.write(line, 20, top + step * (i + 0.8), { size: title.size, weight: 700, ink: INK.cream, outline: 9 }));
 		pen.write(reel.by, 20, h - 42, { size: 24, weight: 600, ink: INK.gold, outline: 7 });
 		this.counters(w, h, index);
+	}
+
+	private words(reel: Reel, w: number, h: number) {
+		const size = clamp(Math.min(w, h * 0.75) * 0.115, 32, 62);
+		const title = fit(reel.title, { width: Math.min(w - 32, 760), lines: h < 480 ? 1 : 3, size, smallest: 24, weight: 700 });
+		const step = title.size * 1.02;
+		return { title, step, top: h - 78 - title.lines.length * step };
+	}
+
+	/** The button stays above this line, so that the bait can always be read. */
+	private captionTop(): number {
+		const w = this.box.clientWidth;
+		const h = this.box.clientHeight;
+		if (this.caption.w !== w || this.caption.h !== h) {
+			this.caption = { top: Math.min(...this.reels.map((reel) => this.words(reel, w, h).top)), w, h };
+		}
+		return this.caption.top;
 	}
 
 	/** Hearts and numbers that go up for no reason. */
@@ -249,7 +266,8 @@ export class Scroll {
 	private moveButton(trap: Trap, spaceKey: boolean): void {
 		const { button, label } = this;
 		button.style.left = `${mix(0.06, 0.94, trap.spot.x) * 100}%`;
-		button.style.top = `${trap.spot.y * 100}%`;
+		const lowest = this.captionTop() - button.offsetHeight / 2 - 12;
+		button.style.top = `${Math.round(Math.min(trap.spot.y * this.box.clientHeight, lowest))}px`;
 		// Never let it hang over the edge of a narrow phone.
 		button.style.marginLeft = `${this.pushInside(trap.spot.x)}px`;
 		button.style.setProperty("--held", trap.hold.toFixed(3));
