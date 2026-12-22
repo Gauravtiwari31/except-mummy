@@ -177,6 +177,16 @@ export interface WorldView {
 	rule: string;
 }
 
+/** One decision at the door, for "What Pintu was thinking" on the result screen. */
+export interface Decision {
+	ping: Ping;
+	/** 0 to 1, straight from the AI: how sure he was that this one may come in. */
+	p: number;
+	letIn: boolean;
+	/** The player shouted "Oye!" and turned it round. */
+	flipped: boolean;
+}
+
 /** What happened in one shift, for the Algorithm and the result screen. */
 export interface ShiftLog {
 	letIn: Ping[];
@@ -189,6 +199,8 @@ export interface ShiftLog {
 	interruptionMinutes?: number;
 	/** How often the player let go of the work to look at the street. */
 	looksUp?: number;
+	/** In the order they happened, without the reminders. */
+	decisions?: Decision[];
 }
 
 export interface World {
