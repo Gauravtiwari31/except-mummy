@@ -65,3 +65,25 @@ export async function copy(text: string): Promise<boolean> {
 		return worked;
 	}
 }
+
+/**
+ * Whoever is still holding Space when a page opens is working, not answering.
+ * Without this the held key would press the button, or fill the slate with spaces.
+ */
+export function ignoreHeldKeys(): void {
+	const stop = (event: KeyboardEvent): void => {
+		if (event.type === "keydown" && !event.repeat) {
+			removeEventListener("keydown", stop, true);
+			removeEventListener("keyup", stop, true);
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.type === "keyup") {
+			removeEventListener("keydown", stop, true);
+			removeEventListener("keyup", stop, true);
+		}
+	};
+	addEventListener("keydown", stop, true);
+	addEventListener("keyup", stop, true);
+}

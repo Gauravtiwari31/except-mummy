@@ -929,3 +929,134 @@ h3 {
 		transition: none !important;
 	}
 }
+
+/* ---------- While you were working ---------- */
+
+.missed-cards {
+	position: fixed;
+	inset: 0;
+	z-index: 5;
+	display: grid;
+	align-content: center;
+	justify-items: center;
+	gap: 18px;
+	padding: 16px;
+	background: var(--indigo) radial-gradient(circle, #121a29 27%, transparent 29%) 0 0 / 15px 15px;
+	cursor: pointer;
+}
+.missed-cards h2 {
+	color: var(--gold);
+	font: 400 clamp(30px, 5vw, 54px) / 1 var(--shout);
+	text-align: center;
+}
+.missed-cards ul {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 290px));
+	gap: 20px 24px;
+	min-height: min(56vh, 390px);
+	align-content: center;
+}
+.missed-cards li {
+	position: relative;
+	min-height: 150px;
+	padding-bottom: 8px;
+	border: 5px solid var(--black);
+	background: var(--cream);
+	rotate: var(--turn);
+	animation: slapped 0.17s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+.missed-cards li > :not(header, .mark) {
+	display: block;
+	margin: 5px 14px 0;
+}
+.missed-cards header {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	padding: 3px 10px;
+	border-bottom: 4px solid var(--black);
+	background: var(--ink);
+	color: #fff;
+	font-weight: 700;
+	text-shadow: 0 0 0 var(--black);
+}
+.missed-cards b {
+	font-size: 23px;
+	line-height: 1.05;
+}
+.missed-cards li p {
+	font-size: 18px;
+	line-height: 1.12;
+}
+.missed-cards small {
+	color: var(--red);
+	font-size: 17px;
+	font-weight: 700;
+	line-height: 1.1;
+}
+.missed-cards .mark {
+	position: absolute;
+	top: -16px;
+	right: -10px;
+	padding: 5px 12px 2px;
+	border: 5px solid currentcolor;
+	background: var(--cream);
+	color: var(--red);
+	font: 400 30px / 1 var(--shout);
+	rotate: 9deg;
+}
+.missed-cards .mark.in {
+	color: var(--teal);
+	rotate: -8deg;
+}
+.missed-cards .wrong {
+	background: #f7c8a8;
+}
+.missed-cards .go-on {
+	color: var(--cream);
+}
+.advice {
+	max-width: 460px;
+	padding: 8px 14px 6px;
+	border: 4px solid var(--black);
+	background: var(--gold);
+	font-size: 20px;
+	line-height: 1.15;
+}
+@keyframes slapped {
+	from {
+		scale: 2.1;
+		opacity: 0.4;
+	}
+}
+@media (max-width: 700px) {
+	.missed-cards ul {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 18px 14px;
+	}
+	.missed-cards b {
+		font-size: 19px;
+	}
+	.missed-cards li p,
+	.missed-cards small {
+		font-size: 16px;
+	}
+	.missed-cards .mark {
+		top: -19px;
+		font-size: 23px;
+	}
+}
+@media (max-height: 520px) {
+	.missed-cards ul {
+		min-height: 0;
+		gap: 12px 18px;
+	}
+	.missed-cards li {
+		min-height: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.missed-cards li {
+		animation: none;
+	}
+}

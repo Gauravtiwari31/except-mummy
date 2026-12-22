@@ -1,9 +1,10 @@
-import type { Ping, ShiftLog, WaveReply } from "../../shared/contract.ts";
+import type { Decision, Ping, ShiftLog, WaveReply } from "../../shared/contract.ts";
 import { INK } from "../draw/ink.ts";
 import { play } from "../sound.ts";
 import { isTouch, type Screen } from "./briefing.ts";
 import { h, typeOut } from "./dom.ts";
 import { algorithmFace } from "./faces.ts";
+import { whileYouWereWorking } from "./missed.ts";
 import { icon, paper, print } from "./print.ts";
 import { slateEditor } from "./slate.ts";
 
@@ -33,6 +34,7 @@ export function algorithmScreen(
 	rule: string,
 	wordLimit: number,
 	log: ShiftLog,
+	unseen: Decision[] = [],
 ): Screen<string> {
 	const { promise, resolve } = Promise.withResolvers<string>();
 	let talking = false;
@@ -93,7 +95,9 @@ export function algorithmScreen(
 	);
 
 	const stopReading = slate.readAloud();
-	void reply.then(async (answer) => {
+	// He may think while the player looks at what came to the door.
+	const looked = whileYouWereWorking(element, unseen);
+	void Promise.all([reply, looked]).then(async ([answer]) => {
 		stopReading();
 		if (left) return;
 		talking = true;

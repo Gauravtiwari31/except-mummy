@@ -4,7 +4,7 @@ import { setMuted } from "../sound.ts";
 import { saved } from "../store.ts";
 import { algorithmScreen } from "./algorithm.ts";
 import { briefingScreen, type Screen, slateScreen } from "./briefing.ts";
-import { h } from "./dom.ts";
+import { h, ignoreHeldKeys } from "./dom.ts";
 import { resultScreen } from "./result.ts";
 import { statusBar } from "./status.ts";
 import { titleScreen } from "./title.ts";
@@ -32,6 +32,7 @@ export function createScreens(root = place("screens"), game = place("game")): Sc
 	async function show<T>({ element, done, focus }: Screen<T>): Promise<T> {
 		root.replaceChildren(element);
 		game.inert = true;
+		ignoreHeldKeys();
 		focus.focus({ preventScroll: true });
 		const answer = await done;
 		element.remove();
@@ -44,7 +45,7 @@ export function createScreens(root = place("screens"), game = place("game")): Sc
 		title: () => show(titleScreen()),
 		briefing: (shift, setup) => show(briefingScreen(shift, setup, rules.get(shift.id))),
 		slate: (rule, wordLimit) => show(slateScreen(rule, wordLimit)),
-		algorithm: (reply, rule, wordLimit, log) => show(algorithmScreen(reply, rule, wordLimit, log)),
+		algorithm: (reply, rule, wordLimit, log, unseen) => show(algorithmScreen(reply, rule, wordLimit, log, unseen)),
 		result(result) {
 			if (result.rule) rules.set(result.shift.id, result.rule);
 			return show(resultScreen(result));

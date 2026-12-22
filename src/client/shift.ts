@@ -1,6 +1,7 @@
 import { backupWave, describePing } from "../shared/content/index.ts";
 import type {
 	Api,
+	Decision,
 	JudgeShift,
 	Ping,
 	Screens,
@@ -69,6 +70,7 @@ export class ShiftRun {
 	private asked: { rule: string; reply: Promise<WaveReply> }[] = [];
 	private spare: WaveReply | null = null;
 	private lastRule: string | undefined;
+	private unseen: Decision[] = [];
 	private tugBeat = 0;
 	private working = false;
 	/** Seconds of unbroken work, the gear it has reached, and the pages finished so far. */
@@ -220,6 +222,7 @@ export class ShiftRun {
 			case "decided":
 				play(event.flipped ? "oye" : "stamp");
 				this.judged.add(event.ping.id);
+				this.noteUnseen(event);
 				if (this.judged.size === ASK_AFTER) this.askAhead();
 				break;
 			case "intruder":
@@ -255,6 +258,12 @@ export class ShiftRun {
 			default:
 				break;
 		}
+	}
+
+	/** Whatever was decided behind the player's back is shown between the waves. */
+	private noteUnseen({ ping, letIn, p, flipped }: Extract<WorldEvent, { type: "decided" }>): void {
+		this.unseen = this.unseen.filter((each) => each.ping.id !== ping.id);
+		if (this.world.view.focusing) this.unseen.push({ ping, letIn, p, flipped });
 	}
 
 	private leaveScroll(): void {
@@ -348,7 +357,8 @@ export class ShiftRun {
 				done(answer);
 			});
 		});
-		const next = await screens.algorithm(inTime, rule, shift.wordLimit, this.world.log);
+		const next = await screens.algorithm(inTime, rule, shift.wordLimit, this.world.log, this.unseen);
+		this.unseen = [];
 		const reply = await inTime;
 		this.noteSource(reply.source === "backup" && setup.mode !== "daily");
 		this.lastRule = rule;

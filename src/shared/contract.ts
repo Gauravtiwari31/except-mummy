@@ -264,7 +264,7 @@ export interface Screens {
 	/** The slate, opened during a shift. Resolves with the new rule, or the old one if cancelled. */
 	slate(rule: string, wordLimit: number): Promise<string>;
 	/** Between waves: the Algorithm speaks, circles a word, and the player may edit. */
-	algorithm(reply: Promise<WaveReply>, rule: string, wordLimit: number, log: ShiftLog): Promise<string>;
+	algorithm(reply: Promise<WaveReply>, rule: string, wordLimit: number, log: ShiftLog, unseen?: Decision[]): Promise<string>;
 	/** Updates the status bar. Called every frame, so it must be cheap. */
 	status(view: WorldView): void;
 	/** A short line that appears and fades, e.g. "The AI is asleep. Pintu is reading keywords." */
