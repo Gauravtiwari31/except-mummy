@@ -7,7 +7,7 @@ import { dirname, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import type { Browser, CDPSession, Locator, Page } from "playwright";
-import { build, type Rollup } from "vite";
+import { build, type Plugin, type Rollup } from "vite";
 import type { ShiftId, WorldView } from "../../src/shared/contract.ts";
 import { insideThePage } from "./inside.ts";
 
@@ -48,6 +48,22 @@ const TYPES: Record<string, string> = {
 	".woff2": "font/woff2",
 };
 
+/** Puts the running world on `window.mummy` even outside mock mode, so that a tool can watch it. */
+const showTheWorld: Plugin = {
+	name: "show-the-world",
+	enforce: "pre",
+	transform(code, id) {
+		if (!id.replaceAll("\\", "/").endsWith("/client/world/world.ts")) return;
+		const shown = code.replace(
+			"new ShiftWorld(options)",
+			"(window.mummy = new ShiftWorld(options))",
+		);
+		if (shown === code)
+			throw new Error("world.ts no longer creates its world the way test/play/lib.ts expects");
+		return shown;
+	},
+};
+
 /**
  * Builds the browser half of the game as it is right now and serves it from memory.
  * Nobody saving a file can reload the page in the middle of a test, and nothing is
@@ -59,6 +75,7 @@ async function snapshot(): Promise<{ base: string; stop: () => void }> {
 		configFile: false,
 		logLevel: "error",
 		build: { write: false, minify: false, reportCompressedSize: false },
+		plugins: [showTheWorld],
 	});
 	const files = new Map<string, string | Uint8Array>();
 	for (const { output } of (Array.isArray(built) ? built : [built]) as Rollup.RollupOutput[]) {
