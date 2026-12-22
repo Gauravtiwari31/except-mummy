@@ -1,5 +1,6 @@
 import type { AppKind } from "../../shared/contract.ts";
 import { box, clamp, easeOut, FONT, INK, oval, type Pen, pop, star } from "./ink.ts";
+import { drawPage } from "./desk.ts";
 import { drawPing } from "./ping.ts";
 import { widthOf } from "./text.ts";
 
@@ -82,6 +83,30 @@ export class Effects {
 				}
 			},
 		);
+	}
+
+	/** A finished page is pulled out of the work, held up, and slapped down. */
+	page(number: number, from: readonly [number, number], to: readonly [number, number], lands: number): void {
+		this.add("room", lands, (pen, age) => {
+			const t = clamp(age / lands);
+			const up = easeOut(t / 0.55);
+			const down = clamp((t - 0.62) / 0.38) ** 2;
+			const x = from[0] + (to[0] - from[0]) * (up * 0.35 + down * 0.65);
+			const y = from[1] - up * 92 + (to[1] - from[1] + 92) * down;
+			pen.at(x, y, () => drawPage(pen, number), -0.5 + up * 0.62 - down * 0.2, 0.5 + up * 0.85 - down * 0.35, (0.5 + up * 0.85) * (1 - down * 0.75));
+		});
+	}
+
+	/** A breath let go. */
+	puff(panel: Panel, x: number, y: number, size: number): void {
+		this.add(panel, 0.8, (pen, age) => {
+			const out = easeOut(age / 0.8);
+			for (let i = 0; i < 3; i++) {
+				const r = (8 + i * 4) * size * (1 - clamp((age - 0.45) / 0.35));
+				if (r < 1.5) continue;
+				pen.shape(oval(x - out * (22 + i * 24), y - out * i * 9 + Math.sin(age * 9 + i) * 3, r, r * 0.82, 0, 9), { fill: INK.cream, line: 3.2, seed: i + 2 });
+			}
+		});
 	}
 
 	/** Short thick lines all round, for a key that has just gone down. */

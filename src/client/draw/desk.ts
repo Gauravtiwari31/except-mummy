@@ -70,6 +70,35 @@ export function drawDesk(pen: Pen): void {
 	pen.stroke([x + 120, y + 10, x + 216, y + 9], 2.2, INK.black, 8);
 }
 
+/** Where the finished pages go: on the floor in front of the desk, where everybody can see them. */
+export const PILE = { x: 432, floor: 582, sheet: 8.5 } as const;
+
+/** One finished page, with its number written large. */
+export function drawPage(pen: Pen, number: number): void {
+	pen.shape(box(-34, -44, 68, 88), { fill: INK.cream, sharp: true, line: 4.5, seed: number + 2 });
+	pen.shape(box(-34, -44, 68, 13), { fill: INK.red, sharp: true, line: 3.5, seed: number + 4 });
+	pen.write(String(number), 0, 26, { size: 52, font: FONT.title, weight: 400, align: "center" });
+	pen.stroke([-22, 35, 22, 34], 3, INK.mint, number);
+}
+
+/** The evening's work, page upon page. `hit` goes from 1 to 0 after the last one landed. */
+export function drawPile(pen: Pen, pages: number, hit: number): void {
+	const { x, floor, sheet } = PILE;
+	for (let i = 0; i < pages; i++) {
+		const last = i === pages - 1;
+		const aside = ((i * 7) % 5) * 3 - 6;
+		const y = floor - i * sheet * (1 - hit * 0.3);
+		const half = 45 + (last ? hit * 9 : 0);
+		pen.shape([x + aside - half, y - 8, x + aside + half - 5, y - 10, x + aside + half, y, x + aside - half + 4, y + 2], {
+			fill: i % 5 === 4 ? INK.gold : INK.cream,
+			sharp: true,
+			line: 3.2,
+			seed: i + 2,
+			slip: 0,
+		});
+	}
+}
+
 export function drawLamp(pen: Pen, on: number): void {
 	const { x, y } = ROOM.lamp;
 	pen.shape(oval(x, y - 3, 24, 7), { fill: INK.red, seed: 4 });

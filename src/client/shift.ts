@@ -15,7 +15,7 @@ import type { Stage } from "./draw/stage.ts";
 import { Hints } from "./hints.ts";
 import type { Controls } from "./input.ts";
 import type { Scroll } from "./scroll/scroll.ts";
-import { holdSound, muffle, play, setMusic, startMusic, step, stopMusic } from "./sound.ts";
+import { holdSound, hum, muffle, play, setMusic, startMusic, step, stopMusic } from "./sound.ts";
 import { mixWave } from "./world/mix.ts";
 import type { GameWorld } from "./world/scene.ts";
 import { TUNING } from "./world/tuning.ts";
@@ -46,6 +46,8 @@ type Mode = "playing" | "slate" | "algorithm" | "cost" | "ending";
 const ASK_AFTER = 2;
 /** The longest the Algorithm may think, in milliseconds, before written bait steps in. */
 const LONGEST_WAIT = 6000;
+/** How warm the work has to be for the next gear. */
+const GEARS = [0.33, 0.66, 0.999];
 const CURTAIN_SECONDS = 2.8;
 const IDLE: WorldInput = { focus: false, oye: false, flick: null, puttingDown: false };
 
@@ -69,6 +71,10 @@ export class ShiftRun {
 	private lastRule: string | undefined;
 	private tugBeat = 0;
 	private working = false;
+	/** Seconds of unbroken work, the gear it has reached, and the pages finished so far. */
+	private held = 0;
+	private gear = 0;
+	private pages = 0;
 	private readonly steps = new Map<string, number>();
 
 	constructor(kit: Kit, start: Start) {
@@ -136,7 +142,7 @@ export class ShiftRun {
 			stage.press();
 			play("tap");
 		}
-		this.working = view.focusing;
+		this.rewardWork(dt);
 		screens.status(view);
 		muffle(view.focusing);
 		setMusic(Math.min(1, Math.max(0, 1.3 - view.minutesLeft / 28)), view.focusing);
@@ -151,6 +157,37 @@ export class ShiftRun {
 		this.footsteps(dt);
 		const hint = this.mode === "playing" ? this.hints.next(scene, view, controls.touch) : null;
 		stage.draw({ scene, view, task: this.task, hint, dt });
+	}
+
+	/** The hold is what the player does most, so it keeps paying: gears, pages, a hum, and a sigh at the end. */
+	private rewardWork(dt: number): void {
+		const { stage } = this.kit;
+		const { view, scene } = this.world;
+		if (this.working && !view.focusing) {
+			if (this.held > 1) {
+				play("sigh");
+				stage.letGo(Math.min(1.7, 0.7 + this.held * 0.1));
+			}
+			this.held = 0;
+		}
+		this.working = view.focusing;
+		if (view.focusing) this.held += dt;
+		const { max } = TUNING.flow;
+		const heat = (view.flow - 1) / (max - 1);
+		hum(view.focusing && !view.trapped ? Math.min(1, heat * 0.85 + Math.min(0.15, this.held * 0.008)) : null);
+
+		const gear = GEARS.filter((from) => heat >= from).length + Math.floor(Math.max(0, this.held - 9) / 5);
+		if (gear > this.gear && view.focusing && scene.chai === 0) {
+			play("gear");
+			stage.shiftUp();
+		}
+		this.gear = gear;
+
+		const pages = Math.floor(view.work * 10 + 1e-6);
+		for (; this.pages < pages; this.pages += 1) {
+			play("page");
+			stage.finishPage(this.pages + 1);
+		}
 	}
 
 	private footsteps(dt: number): void {
@@ -220,6 +257,7 @@ export class ShiftRun {
 	}
 
 	private leaveScroll(): void {
+		hum(null);
 		this.kit.scroll.close();
 		holdSound(false);
 		if (this.world.scene.phase === "over") {
@@ -237,6 +275,7 @@ export class ShiftRun {
 			this.kit.scroll.close();
 		}
 		stopMusic();
+		hum(null);
 		play(won ? "done" : "whistle");
 	}
 
@@ -295,6 +334,7 @@ export class ShiftRun {
 	private async betweenWaves(wave: number): Promise<void> {
 		const { screens, controls } = this.kit;
 		this.mode = "algorithm";
+		hum(null);
 		controls.set("off");
 		this.askAhead();
 		const { rule } = this.world.view;

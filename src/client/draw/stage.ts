@@ -3,7 +3,7 @@ import { bouncerSays } from "../../shared/content/index.ts";
 import type { Actor, Door, Scene } from "../world/scene.ts";
 import { TUNING } from "../world/tuning.ts";
 import { type BouncerPose, drawFigure, kicking, POSES, STANDING } from "./bouncer.ts";
-import { drawClock, drawDesk, drawFan, drawLamp, drawLaptop } from "./desk.ts";
+import { drawClock, drawDesk, drawFan, drawLamp, drawLaptop, drawPile, PILE } from "./desk.ts";
 import { Effects } from "./effects.ts";
 import { clamp, INK, mix, Pen, softBox } from "./ink.ts";
 import { type Camera, contains, type Layout, layOut, toWorld } from "./layout.ts";
@@ -17,6 +17,8 @@ import { drawChair, drawLap, drawYou, YOU, type YouPose } from "./you.ts";
 
 const KICKS = ["DHISHOOM!", "NAHI!", "HATT!", "PHUT!", "CHAL!"];
 const THROWS = ["CHALO!", "BYE!", "SHOO!", "OUT!"];
+/** Seconds from the laptop to the pile. The slap in sound.ts keeps the same time. */
+const PAGE_LANDS = 0.4;
 /** Extra background around each panel, in pixels. */
 const BLEED = 14;
 
@@ -73,6 +75,14 @@ export class Stage {
 	/** How dark the street gets. Half as dark while the first visitor is being judged. */
 	private dusk = 1;
 	private sweatIn = 0;
+	/** How far the typing has got, faster and faster. */
+	private keys = 0;
+	/** Finished pages, and how many of them have landed on the pile. */
+	private pages = { landed: 0, flying: [] as number[], hit: 0 };
+	/** 1 just after the work shifted up, then back to 0. */
+	private push = 0;
+	/** Seconds of unbroken work. */
+	private held = 0;
 
 	constructor(canvas: HTMLCanvasElement) {
 		const ctx = canvas.getContext("2d", { alpha: false });
@@ -94,6 +104,30 @@ export class Stage {
 		this.lastKick = "";
 		this.ending = null;
 		this.dusk = 0.4;
+		this.pages = { landed: 0, flying: [], hit: 0 };
+	}
+
+	/** Another tenth of the work is done. */
+	finishPage(number: number): void {
+		const { screen } = ROOM;
+		const top = PILE.floor - this.pages.landed * PILE.sheet;
+		this.effects.page(number, [screen.x + 96, screen.y + 50], [PILE.x, top], PAGE_LANDS);
+		this.pages.flying.push(PAGE_LANDS);
+		this.workBump = 1;
+	}
+
+	/** The longer you hold, the higher the gear. */
+	shiftUp(): void {
+		this.push = 1;
+		this.workBump = Math.max(this.workBump, 0.4);
+		this.effects.spark("room", ROOM.screen.x + ROOM.screen.w - 34, ROOM.screen.y - 10);
+	}
+
+	/** Letting go is a breath out. */
+	letGo(size: number): void {
+		this.effects.puff("room", ROOM.seat.x + 4, ROOM.seat.y - 106, size);
+		this.you.nudge("headY", 90);
+		this.you.nudge("lean", -0.7);
 	}
 
 	/** The key went down. Something has to show it in the very next frame. */
@@ -312,6 +346,11 @@ export class Stage {
 		this.stampAge += dt;
 		this.says.age += dt;
 
+		const heat = clamp((view.flow - 1) / (TUNING.flow.max - 1));
+		this.keys += dt * (20 + heat * 34);
+		this.held = view.focusing ? this.held + dt : 0;
+		this.push = Math.max(0, this.push - dt * 2.4);
+		this.landPages(dt);
 		this.sweatIn -= dt;
 		if (door.phase === "unsure" && this.sweatIn <= 0) {
 			this.sweatIn = 0.16;
@@ -333,6 +372,22 @@ export class Stage {
 		if (hint && hint.text !== this.hint.text && this.hint.shown > 0) this.hint.shown = Math.max(0, this.hint.shown - dt * 8);
 		else if (hint) this.hint = { ...hint, shown: Math.min(1, this.hint.shown + dt * 3.4) };
 		else this.hint.shown = Math.max(0, this.hint.shown - dt * 5);
+	}
+
+	private landPages(dt: number): void {
+		const { pages, effects } = this;
+		pages.hit = Math.max(0, pages.hit - dt * 5);
+		pages.flying = pages.flying.map((left) => left - dt);
+		while ((pages.flying[0] ?? 1) <= 0) {
+			pages.flying.shift();
+			pages.landed += 1;
+			pages.hit = 1;
+			this.shake = Math.max(this.shake, 4);
+			const top = PILE.floor - pages.landed * PILE.sheet;
+			effects.dust("room", PILE.x, top + 8, 5);
+			const cheer = pages.landed === 5 ? "HALFWAY!" : pages.landed === 9 ? "LAST ONE!" : "";
+			if (cheer) effects.shout("room", 330, 236, cheer, INK.mint, 34);
+		}
 	}
 
 	private bouncerPose(door: Door, scene: Scene): BouncerPose {
@@ -528,7 +583,11 @@ export class Stage {
 		if (focus > 0.01) {
 			const { x, y, w, h } = ROOM.screen;
 			ctx.globalAlpha = focus;
-			pen.rays(x + w / 2 - 40, y + h / 2 + 10, 240 + heat * 520, 18, time * 0.12, pen.dots(INK.gold, 8, 0.24 + heat * 0.3), 60);
+			const [cx, cy] = [x + w / 2 - 40, y + h / 2 + 10];
+			pen.rays(cx, cy, 200 + heat * 560 + this.push * 90, 18, time * (0.12 + heat * 0.2), pen.dots(INK.gold, 8, 0.24 + heat * 0.34), 60);
+			// Past top speed a second, solid set of rays grows for as long as nobody lets go.
+			const more = clamp((this.held - 5) / 11);
+			if (more > 0) pen.rays(cx, cy, 90 + more * 470, 9, -time * 0.32, INK.gold, 60);
 			ctx.globalAlpha = 1;
 		}
 		drawFan(pen, time);
@@ -544,10 +603,11 @@ export class Stage {
 		drawChair(pen);
 		drawLap(pen);
 		drawDesk(pen);
+		drawPile(pen, this.pages.landed, this.pages.hit);
 		drawLaptop(pen, { task, work: view.work, focus, flow, time, bump: this.workBump });
 		if (scene.chai > 0) drawChai(pen, 280, 428, time, 1.1);
 		drawLamp(pen, focus);
-		drawYou(pen, this.you.now, time, this.typing, scene.call !== null);
+		drawYou(pen, this.you.now, time, this.typing, this.keys, scene.call !== null);
 		if (heat > 0.06) this.flowBurst(flow, heat);
 
 		this.effects.draw(pen, "room", true);
@@ -558,7 +618,7 @@ export class Stage {
 		for (const actor of people) this.guestWords(actor);
 		this.effects.draw(pen, "room");
 		if (scene.call) this.phoneCall(scene.call.vip, scene.call.t);
-		this.ribbon("laptop", ROOM.ribbon.x, ROOM.ribbon.y);
+		this.ribbon("laptop", ROOM.ribbon.x, ROOM.ribbon.y, true, Math.max(1.25, this.layout.boost));
 		const intruder = people.find((actor) => actor.state === "intruding" || actor.state === "tugging");
 		const { left, top, h, scale } = room;
 		this.ribbon("intruder", Math.max(left + 156, (intruder?.x ?? 0) + 60), Math.min(596, top + h / scale - 24), intruder !== undefined);
@@ -567,7 +627,7 @@ export class Stage {
 	private flowBurst(flow: number, heat: number): void {
 		const { pen, time } = this;
 		const { x, y, w } = ROOM.screen;
-		const size = 0.72 + heat * 0.38 + Math.sin(time * 9) * 0.025 * heat;
+		const size = 0.72 + heat * 0.38 + Math.sin(time * 9) * 0.025 * heat + this.push * 0.45;
 		pen.at(
 			x + w - 34,
 			y - 20,
@@ -677,9 +737,9 @@ export class Stage {
 		});
 	}
 
-	private ribbon(at: Hint["at"], x: number, y: number, visible = true): void {
+	private ribbon(at: Hint["at"], x: number, y: number, visible = true, size = this.layout.boost): void {
 		if (this.hint.at !== at || !visible) return;
-		drawRibbon(this.pen, this.hint.text, x, y, this.hint.shown, this.time, this.layout.boost);
+		drawRibbon(this.pen, this.hint.text, x, y, this.hint.shown, this.time, size);
 	}
 
 	/* ---------- Where a finger is ---------- */

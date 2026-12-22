@@ -79,9 +79,10 @@ export function drawLap(pen: Pen): void {
 	});
 }
 
-export function drawYou(pen: Pen, at: YouPose, time: number, typing: number, phone: boolean): void {
+/** `keys` counts how far the typing has got, so that it can speed up without jumping. */
+export function drawYou(pen: Pen, at: YouPose, time: number, typing: number, keys: number, phone: boolean): void {
 	const { x, y } = ROOM.seat;
-	const tap = (offset: number): number => Math.max(0, Math.sin(time * 27 + offset)) * 6 * typing;
+	const tap = (offset: number): number => Math.max(0, Math.sin(keys + offset)) * 6 * typing;
 	pen.at(x, y - at.rise, () => {
 		pen.at(
 			0,

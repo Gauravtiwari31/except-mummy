@@ -134,6 +134,20 @@ const SOUNDS = {
 		noise({ from: 2400, to: 500, long: 0.1, loud: 0.7 });
 		tone({ from: 480, to: 1500, at: 0.07, long: 0.34, loud: 0.13, shape: "sine" });
 	},
+	/** A finished page, slapped on the pile. */
+	page: () => {
+		noise({ from: 1400, to: 5200, long: 0.2, loud: 0.22, near: true }, 1.6);
+		tone({ from: 240, to: 70, at: 0.4, long: 0.12, loud: 0.7, near: true });
+		noise({ from: 2800, to: 700, at: 0.4, long: 0.09, loud: 0.6, near: true });
+		chord([784, 1046], 0.06, { at: 0.46, long: 0.2, loud: 0.12, shape: "sine", near: true });
+	},
+	/** The work shifts up. */
+	gear: () => chord([330, 440, 554], 0.045, { long: 0.13, loud: 0.13, near: true }),
+	/** Letting go. */
+	sigh: () => {
+		noise({ from: 1500, to: 320, long: 0.75, loud: 0.34, near: true }, 1.1);
+		tone({ from: 230, to: 120, at: 0.04, long: 0.6, loud: 0.12, shape: "sine", near: true });
+	},
 	door: () => chord([660, 880], 0.09, { long: 0.22, loud: 0.16, shape: "sine" }),
 	/** The disguise comes off. */
 	unmask: () => {
@@ -183,6 +197,37 @@ export type SoundName = keyof typeof SOUNDS;
 
 export function play(name: SoundName): void {
 	if (audio?.state === "running") SOUNDS[name]();
+}
+
+let humming: { low: OscillatorNode; high: OscillatorNode; level: GainNode } | null = null;
+
+/** The hum of somebody working well. It climbs with `heat`, 0 to 1. Null lets it die away. */
+export function hum(heat: number | null): void {
+	if (!audio || !master) return;
+	if (heat === null && !humming) return;
+	if (!humming) {
+		const level = audio.createGain();
+		level.gain.value = 0;
+		const tame = audio.createBiquadFilter();
+		tame.type = "lowpass";
+		tame.frequency.value = 700;
+		const [low, high] = [audio.createOscillator(), audio.createOscillator()];
+		low.type = "triangle";
+		high.type = "sawtooth";
+		for (const voice of [low, high]) {
+			voice.connect(level);
+			voice.start();
+		}
+		level.connect(tame).connect(master);
+		humming = { low, high, level };
+	}
+	const now = audio.currentTime;
+	if (heat !== null) {
+		const pitch = 82 * 2 ** (heat * 1.25);
+		humming.low.frequency.setTargetAtTime(pitch, now, 0.09);
+		humming.high.frequency.setTargetAtTime(pitch * 1.503, now, 0.09);
+	}
+	humming.level.gain.setTargetAtTime(heat === null ? 0 : 0.035 + heat * 0.05, now, heat === null ? 0.05 : 0.12);
 }
 
 /** Footsteps: pitch, weight and beat tell you what kind of visitor is outside. */
