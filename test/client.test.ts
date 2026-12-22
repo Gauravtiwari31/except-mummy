@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ShiftLog, ShiftResult, WaveRequest } from "../src/shared/contract.ts";
+import { adviceFor } from "../src/client/ui/advice.ts";
+import type { Ping, ShiftLog, ShiftResult, WaveRequest } from "../src/shared/contract.ts";
 import { backupWave, SHIFTS } from "../src/shared/content/index.ts";
 import { judgeShift } from "../src/shared/score.ts";
 
@@ -175,5 +176,23 @@ describe("what the browser remembers", () => {
 			setItem: blocked,
 		});
 		expect(two.store.saved()).toMatchObject({ task: "", best: {}, streak: 0 });
+	});
+});
+
+describe("the hint after a lost evening", () => {
+	const { hostel } = SHIFTS;
+	const [mummy] = hostel.openers.filter((ping) => ping.truth === "vip") as [Ping];
+	const [junk] = hostel.openers.filter((ping) => ping.truth === "junk") as [Ping];
+	const fake = { ...junk, from: "Mummy Returns", text: "In cinemas now" };
+	const empty = { letIn: [], keptOut: [], missedVips: [], scrollMinutes: 0, timesTrapped: 0, callsTaken: 0 };
+	const hint = (rule: string, log: Partial<ShiftLog>) => adviceFor({ rule, shift: hostel, log: { ...empty, ...log } });
+
+	it("names whatever cost the most", () => {
+		expect(hint("", {})).toContain("no rule");
+		expect(hint("Block everyone", { missedVips: [mummy], callsTaken: 1 })).toContain("Mummy may always come in");
+		expect(hint("Only Mummy", { letIn: [mummy, fake], interruptionMinutes: 2 })).toContain('on the word "Mummy"');
+		expect(hint("Only Mummy", { letIn: [fake], missedVips: [mummy], callsTaken: 1, scrollMinutes: 14 })).toContain("Mummy Returns");
+		expect(hint("No sellers", { letIn: [junk], interruptionMinutes: 2 })).toContain(junk.reveal);
+		expect(hint("Only Mummy", { looksUp: 1 })).toContain("looked up 1 time.");
 	});
 });

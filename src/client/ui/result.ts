@@ -4,6 +4,7 @@ import { STAR_REASONS, starsFor } from "../../shared/score.ts";
 import { INK, star } from "../draw/ink.ts";
 import { play } from "../sound.ts";
 import { remember } from "../store.ts";
+import { adviceFor } from "./advice.ts";
 import type { Screen } from "./briefing.ts";
 import { copy, h } from "./dom.ts";
 import { block, chalkboard, icon, mainButton, paper, print } from "./print.ts";
@@ -15,7 +16,7 @@ const minutes = (n: number): string =>
 
 function headline({ won, minutesLeft, work }: ShiftResult): string {
 	if (won) return `Work finished, with ${minutes(minutesLeft)} to spare.`;
-	return `Time ran out with ${Math.floor(work * 100)}% of the work done.`;
+	return `${Math.floor(work * 100)}% done. The deadline didn't wait.`;
 }
 
 function stars(result: ShiftResult): HTMLElement {
@@ -100,12 +101,12 @@ function thinking({ log, setup, usedBackup }: ShiftResult): HTMLElement | false 
 			{},
 			usedBackup
 				? "The AI was asleep for part of this shift, so some of these are keyword guesses."
-				: "How sure the AI was that your rule lets each one in.",
+				: "How sure he was each time, straight from the AI.",
 		),
 		h(
 			"ol",
 			{ class: "decisions", tabindex: 0, "aria-label": "Decisions at the door" },
-			...decisions.map(({ ping, p, letIn, flipped }) =>
+			...decisions.map(({ ping, p, letIn, flipped, guess }) =>
 				h(
 					"li",
 					{ class: letIn ? "in" : "out" },
@@ -116,7 +117,7 @@ function thinking({ log, setup, usedBackup }: ShiftResult): HTMLElement | false 
 						h("b", {}, ping.from),
 						h("small", {}, ping.truth === "vip" ? "the real one" : `really ${ping.reveal}`),
 					),
-					h("span", { class: "sure" }, `${Math.round(p * 100)}%`),
+					h("span", { class: "sure" }, guess ? "guess" : `${Math.round(Math.max(p, 1 - p) * 100)}%`),
 					h("span", { class: "stamp" }, letIn ? "IN" : "OUT", flipped && " (Oye!)"),
 				),
 			),
@@ -184,7 +185,7 @@ export function resultScreen(result: ShiftResult): Screen<Choice> {
 						{ class: "kicker" },
 						`${shift.day}, ${shift.place}${isBest && won ? ". Your best yet" : ""}`,
 					),
-					h("h2", { id: "ending" }, won ? "Done!" : "Too late"),
+					h("h2", { id: "ending" }, won ? "Done!" : result.work >= 0.75 ? "So close!" : "Too late"),
 					h("p", { class: "on-dark" }, headline(result)),
 				),
 				stars(result),
@@ -207,6 +208,7 @@ export function resultScreen(result: ShiftResult): Screen<Choice> {
 					button("Copy result", copyAs(share, "Copied. Send it to someone who should be working.")),
 				),
 				told,
+				!won && h("p", { class: "advice" }, adviceFor(result)),
 				h(
 					"div",
 					{ class: "buttons" },
