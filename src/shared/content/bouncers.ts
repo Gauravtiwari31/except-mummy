@@ -92,8 +92,8 @@ export const LINES: Record<BouncerId, Lines> = {
 		flippedOut: ["But the word was there! Okay.", "Okay, okay. Out you go."],
 		vipIn: [
 			"Straight ahead. Mind your head.",
-			"This one is on the slate!",
-			"Exactly as written. Go in.",
+			"Good evening. Go right in.",
+			"This one even wiped the feet.",
 		],
 		vipOut: [
 			"Says it knows you. Everybody does.",

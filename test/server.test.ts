@@ -303,6 +303,7 @@ describe("the Algorithm", () => {
 describe("cleaning", () => {
 	it("keeps one tidy line and never half a joke", () => {
 		expect(tidy('  "Hello\n\tthere — friend!!!"  ', 60)).toBe("Hello there, friend.");
+		expect(tidy("what?! Hello!. — Bye —", 60)).toBe("what? Hello. Bye");
 		expect(tidy("One. Two is a much longer sentence.", 10)).toBe("One.");
 		expect(tidy("a sentence without any end that is too long", 20)).toBe("");
 		expect(tidy("‮reversed", 60)).toBe("reversed");

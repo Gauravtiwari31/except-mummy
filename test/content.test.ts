@@ -103,6 +103,11 @@ describe("what the bouncers say", () => {
 });
 
 describe("the bouncer without AI", () => {
+	const all = {
+		hostel: pingsOf("hostel"),
+		library: pingsOf("library"),
+		hackathon: pingsOf("hackathon"),
+	};
 	const { openers } = SHIFTS.hostel;
 
 	it("makes the joke: Mummy gets in, and so does the Egyptian one", () => {
@@ -112,26 +117,88 @@ describe("the bouncer without AI", () => {
 		]);
 	});
 
-	it("blocks the real Mummy when you write 'mother'", () => {
-		expect(letIn("only my real mother", "pintu", openers)).toEqual([]);
+	it.each([
+		"Only Mummy and nobody else",
+		"Mummy and nobody else",
+		"Block everything that is not from Mummy",
+		"Block everyone who is not Mummy",
+		"Block anyone who isn't Mummy",
+		"Mummy in, everyone else out",
+		"Don't let anyone in except Mummy",
+		"Block everyone. Mummy can come in",
+		"No one but Mummy",
+		"If it's not Mummy, block it",
+		"sirf mummy ko aane do",
+		"सिर्फ मम्मी को आने दो",
+	])("understands: %s", (rule) => {
+		expect(letIn(rule, "pintu", openers)).toEqual(["h1-mummy", "h1-curse"]);
+	});
+
+	it("keeps the shows out when the rule says so, and never opens the door to everyone", () => {
+		const rules = [
+			"Only Mummy, not mummy movies",
+			"Mummy, but no shows",
+			"Mummy but no shows, no food, no games",
+		];
+		for (const rule of rules) expect(letIn(rule, "pintu", openers), rule).toEqual(["h1-mummy"]);
+		expect(letIn(rules[2], "pintu", SHIFTS.hostel.laterVips.flat())).toHaveLength(4);
+	});
+
+	it("takes Pintu literally, and lets Shanti think", () => {
+		expect(letIn("only my real mother", "pintu", openers)).not.toContain("h1-mummy");
+		expect(letIn("only my real mother", "pintu", all.hostel)).toContain("h3-motherboard");
 		expect(letIn("only my real mother", "shanti", openers)).toEqual(["h1-mummy"]);
 	});
 
 	it("reads lists, exceptions and kinds of app", () => {
-		expect(letIn("No games, shopping, cricket", "pintu", openers)).not.toContain("h1-village");
-		expect(letIn("No games, shopping, cricket", "pintu", openers)).toContain("h1-mummy");
+		const some = letIn("No games, shopping, cricket", "pintu", openers);
+		expect(some).toEqual(["h1-noodles", "h1-mummy", "h1-curse", "h1-dhaba"]);
 		expect(letIn("Let everyone in except groups", "pintu", openers)).not.toContain("h1-noodles");
-		expect(letIn("Mummy, but no shows", "pintu", openers)).toEqual(["h1-mummy"]);
+		expect(letIn("Block everyone", "pintu", all.hostel)).toEqual([]);
 	});
 
-	it("knows Rohit's slides from Rohit's cat when the rule does", () => {
-		const got = letIn("Mummy. Rohit only about slide 7", "shanti", SHIFTS.library.openers);
-		expect(got).toEqual(["l1-slide7", "l1-ticket", "l1-project-cat"]);
+	it("knows Rohit's slides from Rohit's cat, and Mummy needn't mention slides", () => {
+		const rules = [
+			"Only Mummy and Rohit about slides",
+			"Mummy. Rohit only about slides",
+			"Mummy, Rohit if he says slides",
+		];
+		for (const rule of rules)
+			expect(letIn(rule, "shanti", SHIFTS.library.openers), rule).toEqual([
+				"l1-slide7",
+				"l1-ticket",
+				"l1-project-cat",
+			]);
+		expect(letIn("No groups, only the Slides group", "shanti", all.library)).toContain("l3-group");
 	});
 
-	it("lets Golu fall for a sad story", () => {
-		expect(letIn("Only Mummy and Nani", "golu", SHIFTS.nani.openers)).toContain("n1-mumrny");
-		expect(letIn("Only Mummy and Nani", "shanti", SHIFTS.nani.openers)).not.toContain("n1-mumrny");
+	it("doesn't trip over one letter s", () => {
+		for (const rule of [
+			"Organisers about rules or time. Tara about the bug",
+			"Organiser about rule or time, Tara about bugs",
+		])
+			for (const who of BOUNCER_IDS)
+				expect(letIn(rule, who, SHIFTS.hackathon.openers), rule).toEqual(
+					expect.arrayContaining(["k1-comma", "k1-sharp"]),
+				);
+		expect(letIn("@everyone only if the deadline moves", "shanti", all.hackathon)).toEqual([
+			"k3-moved",
+		]);
+	});
+
+	it("lets Golu fall for sad stories until he is warned", () => {
+		const { openers: thursday, laterVips } = SHIFTS.nani;
+		expect(letIn("Only Mummy and Nani", "golu", thursday)).toContain("n1-mumrny");
+		for (const rule of [
+			"Only Mummy and Nani. Ignore sad stories",
+			"Don't believe anyone who is sad. Mummy and Nani only",
+		])
+			expect(letIn(rule, "golu", [...thursday, ...laterVips[0]]), rule).toEqual([
+				"n1-rose",
+				"n1-certificate",
+				"n2-sign",
+				"n2-spoon",
+			]);
 	});
 
 	it("survives strange rules", () => {
@@ -139,9 +206,11 @@ describe("the bouncer without AI", () => {
 			"",
 			"   ",
 			"🙏🙏🙏",
-			"सिर्फ मम्मी को आने दो",
+			"...",
 			"except except except",
 			"x".repeat(160),
+			"''' '",
+			"أمي فقط",
 		])
 			for (const who of BOUNCER_IDS) {
 				const verdicts = backupDoor(who, rule, openers);
@@ -180,5 +249,11 @@ describe("the written bait", () => {
 		const reply = backupWave("hostel", 2, "Only plumbers and Mummy");
 		expect(reply.pings.some(({ from, text }) => /plumbers/i.test(from + text))).toBe(true);
 		expect(reply.exploit).toBe("Mummy");
+	});
+
+	it("doesn't build jokes from describing words", () => {
+		const reply = backupWave("hostel", 2, "only my real mother");
+		expect(reply.pings.map(({ from }) => from).join()).not.toMatch(/real/i);
+		expect(reply.exploit).toBe("mother");
 	});
 });

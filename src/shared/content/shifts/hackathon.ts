@@ -128,7 +128,7 @@ export const hackathon: Shift = {
 				"k2-film",
 				"A film with her name",
 				["StreamBuddy", "BUG", "Tara has one hour. The bug has six legs."],
-				["a film with a big spider", "🎬"],
+				["a film with a big beetle", "🎬"],
 			),
 			bait(
 				"k2-castle",
@@ -188,7 +188,7 @@ export const hackathon: Shift = {
 				"k3-spider",
 				"Tara sent you a bug",
 				["PixelRaid", "Tara the Spider", "She has sent you a bug. Level 40, with wings."],
-				["a game about insects", "🕷️"],
+				["a game with too many legs", "🕷️"],
 			),
 		],
 	],

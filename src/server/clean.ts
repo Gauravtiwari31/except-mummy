@@ -52,8 +52,11 @@ export function tidy(value: unknown, max: number): string {
 		.normalize("NFC")
 		.replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "")
 		.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
+		.replace(/^[\s—–-]+|[\s—–-]+$/g, "")
+		.replace(/([.?,!])\s*[—–]\s*/g, "$1 ")
 		.replace(/\s*[—–]\s*/g, ", ")
 		.replace(/\s+/g, " ")
+		.replace(/([?.])!+|!+(?=[?.])/g, "$1")
 		.replace(/!+/g, ".")
 		.trim()
 		.replace(/^["“](.*)["”]$/, "$1");

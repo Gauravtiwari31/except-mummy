@@ -1,7 +1,7 @@
 import type { Ping, ShiftId, WaveReply } from "../contract.ts";
 import type { AppName } from "./apps.ts";
-import { ruleWords } from "./keywords.ts";
 import { bait } from "./make.ts";
+import { ruleWords } from "./rule.ts";
 import { SHIFTS } from "./shifts/index.ts";
 import { TAUNTS, TAUNTS_EMPTY_RULE, TAUNTS_WITH_WORD } from "./taunts.ts";
 

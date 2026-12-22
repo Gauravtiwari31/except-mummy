@@ -1,100 +1,129 @@
 import type { BouncerId, PingFace, Verdict } from "../contract.ts";
+import { DESCRIBING, type Phrase, type Reading, readRule, wordsOf } from "./rule.ts";
 
 /**
  * The bouncer without AI. He only looks for words, and the game says so on screen.
  * It runs on the server and in the browser, so both always give the same answer.
  */
 
-const LITTLE_WORDS = new Set(
-	`a an the and or of for from to in on at is are be am it its my me you your we our he she his her their they this that these those
-	with about who whom whose which what when while then than so very please any anyone anybody anything every everyone everybody
-	everything all else other others people person someone something let allow admit accept only just except unless but not no nobody
-	none never block stop ban ignore reject keep out kick without don't dont do does if can may will message messages notification
-	notifications ping pings come comes get gets through inside door tonight today now`.split(/\s+/),
-);
-
-const wordsOf = (text: string): string[] =>
-	text
-		.toLowerCase()
-		.replace(/['’]s\b/g, "")
-		.match(/[\p{L}\p{M}\p{N}'@]+/gu) ?? [];
-
-/** The words of a rule that mean something, in order, each once. */
-export const ruleWords = (rule: string): string[] => [
-	...new Set(wordsOf(rule).filter((word) => word.length >= 3 && !LITTLE_WORDS.has(word))),
-];
-
 /** Everyday words for each kind of app, so that "no games" works. */
 const KIND_WORDS: Record<PingFace["kind"], string> = {
-	chat: "chat chats",
-	group: "group groups",
-	mail: "mail mails email emails",
-	bank: "bank banks banking otp otps payment payments",
-	video: "video videos show shows reel reels film films movie movies stream streaming series",
-	sport: "cricket sport sports match matches score scores",
-	shop: "shop shops shopping sale sales offer offers ad ads advert adverts discount discounts",
-	game: "game games gaming",
-	food: "food snack snacks restaurant restaurants delivery offer offers ad ads",
+	chat: "chat",
+	group: "group",
+	mail: "mail email newsletter",
+	bank: "bank banking",
+	video: "video show reel film movie stream series serial",
+	sport: "cricket sport match score",
+	shop: "shop shopping sale offer ad advert discount",
+	game: "game gaming",
+	food: "food snack restaurant delivery offer ad advert",
 	news: "news",
-	work: "class classes college exam exams assignment assignments",
+	work: "class college exam",
 };
 
-const FAMILY = [
-	"mummy mother mom mum maa mama parent parents family",
-	"papa father dad daddy parent parents family",
+const EVERY_KIND = Object.values(KIND_WORDS).flatMap((words) => words.split(" "));
+
+/** Words that mean the same. Shanti and Golu know them. Pintu has never heard of any of this. */
+const RELATED = [
+	"mummy mother mom mum mama parent family",
+	"papa father dad daddy parent family",
 	"nani grandmother grandma granny family",
-];
+	"slide project graph presentation file",
+	"deadline time clock late submission minute hour",
+	"rule must submission",
+	"bug error fix code",
+	"otp code payment",
+].map((line) => line.split(" "));
 
-const BLOCKS =
-	/\b(no|not|block|stop|ban|ignore|reject|never|nobody|none|without|don't|dont|kick|avoid)\b/;
-const ALLOWS = /\b(only|allow|let|admit|accept|just|yes|welcome)\b/;
-const EVERYONE =
-	/\b(everyone|everybody|everything|all|anyone|anybody|anything|nobody|others|else)\b/;
-const EXCEPT = /\b(?:except(?: for)?|unless|other than|apart from|but(?! no\b))\b/;
+/** What makes Golu cry. */
 const SAD =
-	/\b(please|sorry|sad|alone|lonely|cry|cries|cried|crying|tears|urgent|help|miss|misses|missed|hungry|nobody|last|lost|cold|scared|beta|waiting|goodbye|poor)\b/;
+	/\b(?:please|sad|alone|lonely|cry|cries|cried|crying|tears|urgent|help|hungry|nobody|lost|scared|waited|waiting|losing|no likes|only two likes|not eaten|after everything|except you)\b/;
+/** A rule that mentions these has warned him. */
+const WARNED =
+	/\b(?:sad|cry|crying|tears|stor(?:y|ies)|feelings?|emotion\w*|drama|pity|guilt\w*|beg|begging|lonely|excuses?)\b/;
 
-interface Reading {
-	allowed: Set<string>;
-	blocked: Set<string>;
-	/** "Rohit about slides": which words a sender has to mention. */
-	topics: Map<string, string[]>;
-	/** What happens to a ping the rule says nothing about. */
-	open: boolean;
+/** "Slide", "slides" and "slide's" are one word. So are "move" and "moved". */
+function same(a: string, b: string): boolean {
+	const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+	if (short === long || `${short}s` === long || `${short}es` === long) return true;
+	if (short.endsWith("y") && `${short.slice(0, -1)}ies` === long) return true;
+	return short.length >= 4 && long.startsWith(short) && long.length - short.length <= 2;
 }
 
-function read(rule: string): Reading {
-	const lists = { allow: new Set<string>(), block: new Set<string>() };
-	const topics = new Map<string, string[]>();
-	let mode: "allow" | "block" = "allow";
-	let open: boolean | undefined;
-	for (const clause of rule
-		.toLowerCase()
-		.split(/[.,;:!?\n]+|\b(?:and|but) (?=no\b|not\b|block\b)/)) {
-		const [main, exception = ""] = clause.split(EXCEPT, 2);
-		// "No groups, games": a clause without its own verb goes on with the last one.
-		if (BLOCKS.test(main)) mode = "block";
-		else if (ALLOWS.test(main)) mode = "allow";
-		if (EVERYONE.test(main)) open = mode === "allow";
-		for (const word of ruleWords(main)) lists[mode].add(word);
-		const [names, topic = ""] = main.split(/\babout\b/, 2);
-		if (topic) for (const name of ruleWords(names)) topics.set(name, ruleWords(topic));
-		// "Block everyone except Mummy, Papa": after "except" the meaning turns round.
-		if (exception.trim()) {
-			mode = mode === "allow" ? "block" : "allow";
-			for (const word of ruleWords(exception)) lists[mode].add(word);
-		}
+interface Card {
+	kind: PingFace["kind"];
+	from: string[];
+	/** Sender, message and app together. */
+	all: string[];
+	/** Everyday words for this kind of app. */
+	about: string[];
+	sad: boolean;
+}
+
+const isOn = (word: string, list: string[]): boolean => list.some((other) => same(word, other));
+/** The word itself, or one that means the same. */
+const meansOn = (word: string, list: string[]): boolean =>
+	isOn(word, list) ||
+	RELATED.some((group) => isOn(word, group) && group.some((other) => isOn(other, list)));
+const naming = (words: string[]): string[] => words.filter((word) => !DESCRIBING.has(word));
+
+/** How exactly a phrase fits a card. "Mummy movies" needs both words. 0 means not at all. */
+function fits({ names, topics }: Phrase, { all, from, about }: Card): number {
+	const words = naming([...names, ...topics]);
+	// "No shows" is about the app. "Your video shows only the fan" is not a show.
+	const place = (word: string) =>
+		isOn(word, EVERY_KIND) ? [...from, ...about] : [...all, ...about];
+	return words.every((word) => isOn(word, place(word))) ? words.length : 0;
+}
+
+/** Pintu: any word of the phrase will do, wherever it is written. */
+function pintuLikes({ names, topics }: Phrase, { from, all, about }: Card): number {
+	const words = naming([...names, ...topics]);
+	const inName = words.filter((word) => isOn(word, from)).length;
+	if (inName > 0) return inName === words.length ? 0.9 : 0.78;
+	if (words.some((word) => isOn(word, about))) return 0.76;
+	if (words.some((word) => isOn(word, all))) return 0.66;
+	return [...names, ...topics].some((word) => isOn(word, all)) ? 0.56 : 0;
+}
+
+/** Shanti and Golu: it has to come from them, and be about the right thing. */
+function theyLike(
+	{ names, topics }: Phrase,
+	{ kind, from, all, about }: Card,
+	strict: boolean,
+): number {
+	const words = naming(names);
+	if (words.length === 0) return 0;
+	// "@everyone" is written in the message, not in the sender's name.
+	const toEveryone = words.includes("@everyone");
+	const wantsGroup = toEveryone || words.some((word) => same(word, "group"));
+	const personal = kind === "chat" || kind === "bank" || (kind === "group" && wantsGroup);
+	const sender = kind === "bank" || toEveryone ? all : [...from, ...about];
+	if (!words.every((word) => meansOn(word, sender))) {
+		return words.some((word) => meansOn(word, all)) ? (strict ? 0.24 : 0.42) : 0;
 	}
-	for (const word of lists.block) lists.allow.delete(word);
-	return {
-		allowed: lists.allow,
-		blocked: lists.block,
-		topics,
-		open: open ?? lists.allow.size === 0,
-	};
+	if (!personal) return strict ? 0.16 : 0.44;
+	const onTopic = topics.length === 0 || topics.some((word) => meansOn(word, all));
+	return onTopic ? 0.86 : strict ? 0.36 : 0.46;
 }
 
-const shares = (a: Iterable<string>, b: Set<string>): boolean => [...a].some((word) => b.has(word));
+function judge(who: BouncerId, { phrases, others }: Reading, card: Card, warned: boolean): number {
+	const strict = who === "shanti";
+	const open = { in: strict ? 0.72 : 0.9, maybe: strict ? 0.3 : 0.86, out: strict ? 0.05 : 0.09 };
+	let p = open[others];
+	let exact = 0;
+	for (const phrase of phrases.filter(({ allow }) => allow)) {
+		const liking = who === "pintu" ? pintuLikes(phrase, card) : theyLike(phrase, card, strict);
+		p = Math.max(p, liking);
+		if (liking >= 0.5) exact = Math.max(exact, fits(phrase, card));
+	}
+	// The more exact phrase wins: "Mummy, but no mummy movies". If they are equal, no means no.
+	for (const phrase of phrases.filter(({ allow }) => !allow)) {
+		const fit = fits(phrase, card);
+		if (fit > 0 && fit >= exact) p = 0.07;
+	}
+	return who === "golu" && card.sad && !warned ? Math.max(p, 0.66) : p;
+}
 
 /** A small steady difference, so that similar cards don't all get the same number. */
 function wobble(text: string): number {
@@ -103,49 +132,20 @@ function wobble(text: string): number {
 	return ((hash % 1000) / 1000 - 0.5) * 0.08;
 }
 
-function judge(
-	who: BouncerId,
-	{ allowed, blocked, topics, open }: Reading,
-	ping: PingFace,
-): number {
-	const from = new Set(wordsOf(ping.from));
-	const card = new Set([...from, ...wordsOf(ping.text), ...wordsOf(ping.app)]);
-	const kind = new Set(KIND_WORDS[ping.kind].split(" "));
-	const relatives = new Set(
-		FAMILY.filter((names) => shares(from, new Set(names.split(" ")))).flatMap((names) =>
-			names.split(" "),
-		),
-	);
-
-	let p = open ? 0.86 : 0.1;
-	if (who === "shanti") {
-		// She wants a known name with nothing around it. Titles, shops and groups stay out.
-		const plain = from.size <= 2 && (ping.kind === "chat" || ping.kind === "bank");
-		const offTopic = [...from].some(
-			(name) => topics.has(name) && !shares(topics.get(name) ?? [], card),
-		);
-		p = open ? 0.58 : 0.06;
-		if (shares(allowed, from) || shares(allowed, relatives))
-			p = !plain ? 0.2 : offTopic ? 0.38 : 0.84;
-	} else {
-		if (shares(allowed, kind)) p = 0.7;
-		if (shares(allowed, card)) p = shares(allowed, from) ? 0.88 : 0.66;
-	}
-	if (shares(blocked, kind)) p = Math.min(p, 0.14);
-	if (shares(blocked, card)) p = Math.min(p, 0.08);
-	if (who === "golu") {
-		if (shares(allowed, relatives)) p = Math.max(p, 0.82);
-		if (SAD.test(`${ping.from} ${ping.text}`.toLowerCase())) p = Math.max(p, 0.64);
-	}
-	return p;
-}
-
 /** One verdict per ping, from words alone. An empty rule lets everyone in. */
 export function backupDoor(bouncer: BouncerId, rule: string, pings: PingFace[]): Verdict[] {
 	if (!rule.trim()) return pings.map(({ id }) => ({ id, p: 1 }));
-	const reading = read(rule);
-	return pings.map((ping) => {
-		const p = judge(bouncer, reading, ping) + wobble(ping.from + ping.text);
-		return { id: ping.id, p: Math.round(Math.min(0.98, Math.max(0.02, p)) * 100) / 100 };
+	const reading = readRule(rule);
+	const warned = WARNED.test(rule.toLowerCase());
+	return pings.map(({ id, app, kind, from, text }) => {
+		const card: Card = {
+			kind,
+			from: wordsOf(from),
+			all: wordsOf(`${from} ${text} ${app}`),
+			about: KIND_WORDS[kind].split(" "),
+			sad: SAD.test(`${from} ${text}`.toLowerCase()),
+		};
+		const p = judge(bouncer, reading, card, warned) + wobble(from + text);
+		return { id, p: Math.round(Math.min(0.98, Math.max(0.02, p)) * 100) / 100 };
 	});
 }

@@ -43,7 +43,7 @@ export function readWave(raw: unknown, request: WaveRequest): Omit<WaveReply, "s
 	for (const item of Array.isArray(pings) ? pings : []) {
 		const { app, from, text, trick, reveal, revealIcon } = (item ?? {}) as Record<string, unknown>;
 		if (typeof app !== "string" || !isAppName(app)) continue;
-		const card = { from: tidy(from, 28), text: tidy(text, 90) };
+		const card = { from: tidy(from, 28).replace(/[.,]+$/, ""), text: tidy(text, 90) };
 		const truth = { trick: tidy(trick, 40), reveal: tidy(reveal, 50).replace(/\.$/, "") };
 		const same = card.from.toLowerCase();
 		if (!card.from || !card.text || !truth.reveal || seen.has(same)) continue;
