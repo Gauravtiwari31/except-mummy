@@ -30,7 +30,9 @@ export const hackathon: Place = {
 		flags(pen, 0, 830, 52);
 		teamSign(pen);
 		board(pen);
+		for (const [i, x] of [62, 86, 110, 482, 505].entries()) can(pen, x, 370, [INK.mint, INK.gold, INK.cream][i % 3] ?? INK.mint);
 		roomFloor(pen, INK.indigo, INK.gold);
+		lastSlice(pen);
 		beanBag(pen);
 		roomDoor(pen, INK.gold, INK.teal);
 	},
@@ -224,9 +226,8 @@ function entrance(pen: Pen): void {
 	pen.shape(box(left, -spare, width - left + 20, pavement + 6 + spare), { fill: INK.teal, sharp: true, seed: 14 });
 	pen.area(pen.dots(INK.black, 7, 0.3), left + 2, -spare, 16, pavement + spare);
 	pen.area(pen.dots(INK.mint, 9, 0.14), left + 18, -spare, width - left, pavement + spare);
-	pen.shape(box(left + 6, -38, 190, 44), { fill: INK.cream, sharp: true, seed: 4 });
-	pen.write("TEAM", left + 101, -21, { size: 16, weight: 700, ink: INK.red, align: "center" });
-	pen.write("untitled folder 2", left + 101, -2, { size: 22, weight: 700, align: "center", max: 172 });
+	pen.shape(box(left + 14, -27, 176, 34), { fill: INK.cream, sharp: true, seed: 4 });
+	pen.write("untitled folder 2", left + 101, -2, { size: 24, weight: 700, align: "center", max: 164 });
 	for (const [emoji, x, y, size] of [
 		["🐞", 584, 236, 40],
 		["☕", 662, 244, 38],
@@ -282,6 +283,15 @@ function board(pen: Pen): void {
 		pen.stroke([nx + 7, ny + 11, nx + 38, ny + 11], 2.4, INK.black, i);
 		pen.stroke([nx + 7, ny + 20, nx + 27, ny + 20], 2.4, INK.black, i + 4);
 	}
+}
+
+/** Eleven slices, 412 people, and this one has a name on it. */
+function lastSlice(pen: Pen): void {
+	pen.shape([196, 578, 262, 578, 274, 602, 186, 602], { fill: INK.cream, sharp: true, seed: 4 });
+	pen.shape([198, 578, 204, 548, 256, 548, 261, 578], { fill: INK.cream, sharp: true, shade: INK.skin, depth: 7, seed: 5 });
+	pen.write("PIZZA", 230, 570, { size: 19, weight: 700, ink: INK.red, align: "center" });
+	pen.shape([214, 586, 246, 583, 238, 599], { fill: INK.gold, sharp: true, line: 3, seed: 6 });
+	pen.shape(oval(232, 588, 3.4, 2.6), { fill: INK.red, line: 0, wobble: 0.2 });
 }
 
 /** The other half of the team. */

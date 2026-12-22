@@ -139,8 +139,8 @@ function partition(pen: Pen): void {
 	const { house: left, width, pavement, spare } = STREET;
 	pen.shape(box(left, -spare, width - left + 20, pavement + 6 + spare), { fill: INK.red, sharp: true, seed: 14 });
 	pen.area(pen.dots(INK.black, 7, 0.3), left + 2, -spare, 16, pavement + spare);
-	pen.shape(box(left + 6, -38, 190, 42), { fill: INK.gold, sharp: true, seed: 4 });
-	pen.write("HORN OK PLEASE", left + 101, -7, { size: 28, weight: 700, align: "center", max: 174 });
+	pen.shape(box(left + 14, -27, 176, 34), { fill: INK.gold, sharp: true, seed: 4 });
+	pen.write("HORN OK PLEASE", left + 101, -1, { size: 25, weight: 700, align: "center", max: 174 });
 	// Painted flowers, because it is a bus.
 	for (const [x, y] of [
 		[592, 246],
