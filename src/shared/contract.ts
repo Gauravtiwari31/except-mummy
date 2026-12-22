@@ -1,0 +1,248 @@
+// The one file both halves of the game share. Change it only through the Lead.
+
+export type BouncerId = "pappu" | "shanti" | "golu";
+export type ShiftId = "hostel" | "library" | "bus" | "nani" | "hackathon";
+export type Mode = "week" | "daily" | "allnighter";
+
+/** Where an answer came from. "backup" means no AI was involved, and the game must say so. */
+export type Source = "ai" | "saved" | "backup";
+
+export type AppKind =
+	| "chat"
+	| "group"
+	| "mail"
+	| "bank"
+	| "video"
+	| "sport"
+	| "shop"
+	| "game"
+	| "food"
+	| "news"
+	| "work";
+
+/** What a ping looks like, to the player and to the AI. Nothing here gives away the truth. */
+export interface PingFace {
+	id: string;
+	app: string;
+	/** One emoji for the app tile. */
+	icon: string;
+	kind: AppKind;
+	from: string;
+	text: string;
+}
+
+/** "vip" must get through. "junk" is ordinary noise. "bait" was written to beat the player's rule. */
+export type Truth = "vip" | "junk" | "bait";
+
+export interface Ping extends PingFace {
+	truth: Truth;
+	/** The id of the VIP this really is, when truth is "vip". */
+	vip?: string;
+	/** What it turns out to be when the disguise comes off, e.g. "a TV show". */
+	reveal: string;
+	revealIcon: string;
+	/** For bait: the loophole it used, in 2 to 5 words. */
+	trick?: string;
+}
+
+export interface Vip {
+	id: string;
+	/** As the player knows them: "Mummy", "Rohit, about the project". */
+	name: string;
+	/** One line for the briefing: why this person matters tonight. */
+	why: string;
+	/** What letting them in gives you. */
+	boost: "chai" | "work" | "time";
+	/** What they say when they call because you missed them. */
+	callLine: string;
+}
+
+export interface Shift {
+	id: ShiftId;
+	day: string;
+	place: string;
+	/** Minutes after midnight. 22 * 60 is 10 PM. */
+	startsAt: number;
+	/** Length in game minutes. */
+	minutes: number;
+	/** Used when the player has not typed their own task. */
+	task: string;
+	bouncer: BouncerId | "choose";
+	wordLimit: number;
+	vips: Vip[];
+	/** One line that teaches or warns, shown in the briefing. */
+	tip: string;
+	/** Wave 1, already in order. Includes the VIP pings. */
+	openers: Ping[];
+	/** VIP pings mixed into later waves. Index 0 is wave 2, index 1 is wave 3. */
+	laterVips: Ping[][];
+	/** Written bait for when no AI is available, per later wave. */
+	backupBait: Ping[][];
+}
+
+/* ---------- Server ---------- */
+
+/** POST /api/door */
+export interface DoorRequest {
+	bouncer: BouncerId;
+	rule: string;
+	pings: PingFace[];
+}
+export interface Verdict {
+	id: string;
+	/** 0 to 1: how likely this bouncer is to let it in. 0.5 and above means in. */
+	p: number;
+}
+export interface DoorReply {
+	source: Source;
+	verdicts: Verdict[];
+}
+
+/** POST /api/wave */
+export interface WaveRequest {
+	shift: ShiftId;
+	/** 2 or 3 in a normal shift, higher in the all-nighter. */
+	wave: number;
+	bouncer: BouncerId;
+	rule: string;
+	task: string;
+	tempt: string;
+	/** Short descriptions such as "StreamBuddy: MUMMY'S CURSE, Season 2". At most 8 of each. */
+	gotIn: string[];
+	blocked: string[];
+}
+export interface WaveReply {
+	source: Source;
+	/** One smug line from the Algorithm, under 14 words. */
+	taunt: string;
+	/** The exact word or words of the player's rule it used. Empty when there is none. */
+	exploit: string;
+	/** Bait only. The client mixes in the VIP pings. */
+	pings: Ping[];
+}
+
+export const LIMITS = {
+	ruleChars: 160,
+	taskChars: 60,
+	temptChars: 40,
+	pingsPerRequest: 12,
+} as const;
+
+export const countWords = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
+
+/* ---------- The world (Builder A) ---------- */
+
+export type AskDoor = (rule: string, pings: PingFace[]) => Promise<Verdict[]>;
+
+export interface WorldOptions {
+	shift: Shift;
+	bouncer: BouncerId;
+	seed: number;
+	rule: string;
+	ask: AskDoor;
+}
+
+export type WorldEvent =
+	| { type: "at-door"; ping: Ping }
+	| { type: "decided"; ping: Ping; letIn: boolean; p: number; unsure: boolean; matched: string[]; flipped: boolean }
+	| { type: "vip-in"; ping: Ping }
+	| { type: "vip-missed"; ping: Ping }
+	| { type: "call"; vip: Vip }
+	| { type: "intruder"; ping: Ping }
+	| { type: "flicked"; ping: Ping }
+	| { type: "trapped"; ping: Ping; times: number }
+	| { type: "escaped"; minutesLost: number }
+	| { type: "wave-over"; wave: number }
+	| { type: "finished"; minutesLeft: number }
+	| { type: "deadline"; work: number };
+
+/** Everything the status bar needs, read once per frame. */
+export interface WorldView {
+	clock: string;
+	minutesLeft: number;
+	/** 0 to 1 */
+	work: number;
+	/** 1 to 2.2 */
+	flow: number;
+	focusing: boolean;
+	wave: number;
+	waves: number;
+	waiting: number;
+	oyes: number;
+	trapped: boolean;
+	rule: string;
+}
+
+/** What happened in one shift, for the Algorithm and the result screen. */
+export interface ShiftLog {
+	letIn: Ping[];
+	keptOut: Ping[];
+	missedVips: Ping[];
+	scrollMinutes: number;
+	timesTrapped: number;
+	callsTaken: number;
+}
+
+export interface World {
+	readonly view: WorldView;
+	readonly log: ShiftLog;
+	/** Starts a wave. Asks the door about every ping straight away. */
+	startWave(pings: Ping[]): void;
+	/** Changes the rule. Everyone still outside is judged again. */
+	setRule(rule: string): void;
+	/** Slows everything while the player is writing. 1 is normal. */
+	setPace(pace: number): void;
+	update(dt: number, input: WorldInput): void;
+	/** Returns what happened since the last call and clears the list. */
+	takeEvents(): WorldEvent[];
+}
+export interface WorldInput {
+	focus: boolean;
+	/** True for one update when the player shouts at the bouncer. */
+	oye: boolean;
+	/** The id of an intruder being thrown out, with the swipe direction. */
+	flick: { id: string; dx: number; dy: number } | null;
+	/** True while "Put it down" is held inside The Scroll. */
+	puttingDown: boolean;
+}
+
+/* ---------- The screens (Builder B) ---------- */
+
+export interface Setup {
+	mode: Mode;
+	shift: ShiftId;
+	bouncer: BouncerId;
+	task: string;
+	tempt: string;
+}
+export interface ShiftResult {
+	setup: Setup;
+	shift: Shift;
+	won: boolean;
+	minutesLeft: number;
+	work: number;
+	rule: string;
+	stars: 0 | 1 | 2 | 3;
+	score: number;
+	log: ShiftLog;
+	/** True if any answer this shift came from the backup rather than an AI. */
+	usedBackup: boolean;
+}
+
+export interface Screens {
+	/** Title and set-up. Resolves when the player starts a shift. */
+	title(): Promise<Setup>;
+	/** Who must get through, who is on the door, and the slate. Resolves with the first rule. */
+	briefing(shift: Shift, setup: Setup): Promise<string>;
+	/** The slate, opened during a shift. Resolves with the new rule, or the old one if cancelled. */
+	slate(rule: string, wordLimit: number): Promise<string>;
+	/** Between waves: the Algorithm speaks, circles a word, and the player may edit. */
+	algorithm(reply: Promise<WaveReply>, rule: string, wordLimit: number, log: ShiftLog): Promise<string>;
+	/** Updates the status bar. Called every frame, so it must be cheap. */
+	status(view: WorldView): void;
+	/** A short line that appears and fades, e.g. "The AI is asleep. Pappu is reading keywords." */
+	say(text: string): void;
+	result(result: ShiftResult): Promise<"next" | "again" | "home">;
+	/** Buttons on the status bar. */
+	onButton(handler: (button: "slate" | "oye" | "pause" | "mute") => void): void;
+}
