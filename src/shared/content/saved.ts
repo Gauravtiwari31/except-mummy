@@ -2,8 +2,9 @@ import type { WaveReply, WaveRequest } from "../contract.ts";
 import { bait } from "./make.ts";
 
 /**
- * Nearly everybody plays the ready-made rule first. These three waves are what the real Algorithm
- * wrote for it on earlier evenings. The best lines were picked and tidied by hand.
+ * Nearly everybody plays the ready-made rule first. These three waves start
+ * from what the real Algorithm wrote for it on earlier evenings. The lines were picked by hand, many
+ * were reworded, and a few are new.
  */
 const RULE = "block everyone except mummy";
 

@@ -103,8 +103,7 @@ export function algorithmScreen(
 		talking = true;
 		if (answer.source === "backup")
 			note.textContent = "The AI is asleep, so this one was written in advance.";
-		if (answer.source === "saved")
-			note.textContent = "Saved: he wrote this one on an earlier evening.";
+		if (answer.source === "saved") note.textContent = "Saved from before, not written just now.";
 		await typeOut(taunt, answer.taunt, () => left);
 		talking = false;
 		if (left || !answer.exploit) return;
