@@ -23,7 +23,7 @@ export class Hints {
 		if (view.focusing && view.work > 0.02) learned.add("work");
 		const { door } = scene;
 		if (!learned.has("throw") && scene.actors.some(({ state }) => state === "intruding" || state === "tugging")) {
-			return { at: "intruder", text: touch ? "Swipe him out" : "Press F to throw him out" };
+			return { at: "intruder", text: touch ? "Swipe him out" : "Press F, or click him" };
 		}
 		// Anybody, on any evening, who is about to lose somebody that matters.
 		const losing = door.phase === "stamped" && door.letIn === false && door.actor?.ping.truth === "vip";
