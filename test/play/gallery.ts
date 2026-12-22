@@ -29,7 +29,8 @@ import {
 	type Visit,
 	wait,
 } from "./lib.ts";
-import { type Hands, keys, mainButton, thumbs } from "./player.ts";
+import { PLAYERS } from "./habits.ts";
+import { type Hands, keys, mainButton, playToTheEnd, thumbs } from "./player.ts";
 
 const { values } = parseArgs({
 	options: {
@@ -62,6 +63,8 @@ interface Shot {
 /** Everything for one window size: takes pictures, and writes down what is missing or ugly. */
 class Album {
 	readonly shots: Shot[] = [];
+	/** Windows open right now. A failed stop must not leave one behind. */
+	readonly windows = new Set<Visit>();
 	private readonly folder: string;
 	private readonly size: SizeName;
 	private readonly report: Report;
@@ -88,7 +91,11 @@ class Album {
 			await job();
 		} catch (error) {
 			const why = error instanceof Error ? error.message.split("\n")[0] : String(error);
+			console.log(`  ${this.size}, ${label}: ${why}`);
 			this.report.bad(`${this.size}, ${label}`, `could not get there: ${why}`);
+		} finally {
+			for (const { page } of this.windows) await page.context().close();
+			this.windows.clear();
 		}
 	}
 }
@@ -120,9 +127,14 @@ async function tour(
 	report: Report,
 ): Promise<Shot[]> {
 	const album = new Album(size, report);
-	const open = (address: string): Promise<Visit> => visit(browser, address, size);
+	const open = async (address: string): Promise<Visit> => {
+		const visitor = await visit(browser, address, size);
+		album.windows.add(visitor);
+		return visitor;
+	};
 	const close = async (visitor: Visit, label: string): Promise<void> => {
 		for (const line of visitor.complaints) report.bad(`${size}, ${label}`, line);
+		album.windows.delete(visitor);
 		await visitor.page.context().close();
 	};
 
@@ -230,17 +242,27 @@ async function tour(
 	}
 
 	const last = shifts.at(-1) ?? "hostel";
-	for (const [label, works] of [
-		["won", true],
-		["lost", false],
+	for (const [label, player] of [
+		["won", "great rule, head down"],
+		["lost", "never works"],
 	] as const) {
 		await album.stop(`${last} ${label}`, async () => {
 			const visitor = await open(mock(base, { shift: last, wave: 3 }));
 			const { page } = visitor;
 			await until(page, "the wave", (now) => now.screen === "play");
-			await handsOf(visitor).work(works);
-			await hurry(page, "the result", (now) => now.screen === "result", 10, 20_000);
-			await handsOf(visitor).work(false);
+			await page.evaluate(() => window.tester.setSpeed(8));
+			const name = `${size}, ${last} ${label}`;
+			const story = await playToTheEnd(
+				visitor,
+				handsOf(visitor),
+				PLAYERS[player],
+				last,
+				report,
+				name,
+				25_000,
+			);
+			if (story.ended === "never") throw new Error("the shift never reached a result");
+			await page.evaluate(() => window.tester.setSpeed(1));
 			await wait(900);
 			await album.take(page, `${last} ${label}`);
 			await close(visitor, `${last} ${label}`);

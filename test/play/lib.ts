@@ -129,7 +129,8 @@ export async function run(
 	} catch (error) {
 		report.bad(name, error instanceof Error ? error.message : String(error));
 	} finally {
-		await browser?.close();
+		// A window stuck in a failed test must not keep the whole tool alive.
+		await Promise.race([browser?.close(), wait(5000)]);
 		stop();
 	}
 	const seconds = Math.round((Date.now() - started) / 1000);
@@ -137,8 +138,8 @@ export async function run(
 	else {
 		console.log(`\n${name}: ${report.problems.length} to look at, ${seconds} s`);
 		for (const line of report.problems) console.log(`  - ${line}`);
-		process.exitCode = 1;
 	}
+	process.exit(report.problems.length === 0 ? 0 : 1);
 }
 
 /* ---------- One player's window ---------- */
@@ -512,13 +513,10 @@ export async function contactSheet(
 	cell: number,
 	columns: number,
 ): Promise<void> {
-	const figures = await Promise.all(
-		shots.map(async ({ file, label }) => {
-			const data = (await readFile(file)).toString("base64");
-			const safe = label.replace(/[&<>]/g, (sign) => `&#${sign.charCodeAt(0)};`);
-			return `<figure><img src="data:image/png;base64,${data}"><figcaption>${safe}</figcaption></figure>`;
-		}),
-	);
+	const figures = shots.map(({ file, label }) => {
+		const safe = label.replace(/[&<>]/g, (sign) => `&#${sign.charCodeAt(0)};`);
+		return `<figure><img src="${pathToFileURL(file).href}"><figcaption>${safe}</figcaption></figure>`;
+	});
 	const style = `body{margin:8px;background:#777;display:grid;grid-template-columns:repeat(${columns},${cell}px);gap:8px;width:max-content;align-items:start}
 figure{margin:0;background:#fff}img{width:100%;display:block}figcaption{font:600 13px sans-serif;padding:3px 5px}`;
 	const source = out.replace(/\.png$/, ".html");
@@ -528,7 +526,7 @@ figure{margin:0;background:#fff}img{width:100%;display:block}figcaption{font:600
 		`<!doctype html><meta charset="utf-8"><style>${style}</style>${figures.join("")}`,
 	);
 	const page = await browser.newPage({
-		viewport: { width: columns * (cell + 8) + 8, height: 600 },
+		viewport: { width: columns * (cell + 8) + 8, height: 200 },
 	});
 	await page.goto(pathToFileURL(source).href);
 	await page.screenshot({ path: out, fullPage: true });

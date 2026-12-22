@@ -35,7 +35,7 @@ export const GREAT_RULE: Record<ShiftId, string> = {
 	hostel: "Only Mummy herself. No shows, shops, food, games, videos or groups",
 	library: "Only Mummy, and Rohit about the project slides. No shows, shops, games or videos",
 	bus: "Only bank OTPs and Papa. No shows, shops, food, games, videos, offers or groups",
-	nani: "Only Mummy and Nani themselves. No shows, shops, food, games, videos, groups or other relatives",
+	nani: "Only Mummy and Nani. Ignore sad stories, shops, shows, food, games, groups and other relatives",
 	hackathon:
 		"Only organisers about rules or the deadline, and Tara about the bug. No food, stickers, shows, shops or games",
 };

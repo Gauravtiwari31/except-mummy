@@ -66,6 +66,7 @@ await run("play", values.url, async ({ base, browser, report }) => {
 				shift,
 				report,
 				name,
+				240_000,
 				async (screen) => {
 					for (const what of await inspect(page)) if (!ugly.has(what)) ugly.set(what, screen);
 				},

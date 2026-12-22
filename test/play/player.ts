@@ -214,6 +214,8 @@ export async function playToTheEnd(
 	shift: ShiftId,
 	report: Report,
 	name: string,
+	/** Gives up after this many real milliseconds. */
+	patience = 240_000,
 	onScreen: (screen: ScreenName, now: Look) => Promise<void> = async () => {},
 ): Promise<Story> {
 	const { page } = visitor;
@@ -259,7 +261,7 @@ export async function playToTheEnd(
 			);
 			markedAt = now.time;
 		}
-		if (now.time - started > 260 || Date.now() - realStart > 240_000) {
+		if (now.time - started > 260 || Date.now() - realStart > patience) {
 			report.bad(name, `the shift never ended. Last seen on "${now.screen}"`);
 			return story(now, "never");
 		}
