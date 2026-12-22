@@ -5,13 +5,15 @@ import "@fontsource/khand/700.css";
 import "@fontsource/kalam/700.css";
 import { SHIFT_IDS, SHIFTS } from "../shared/content/index.ts";
 import type { BouncerId, Setup, ShiftId } from "../shared/contract.ts";
+import { judgeShift } from "../shared/score.ts";
+import { askDoor, askWave } from "./api.ts";
 import { Stage } from "./draw/stage.ts";
 import { forgetWidths } from "./draw/text.ts";
 import { Controls } from "./input.ts";
 import { Scroll } from "./scroll/scroll.ts";
 import { type Kit, ShiftRun, type Start } from "./shift.ts";
 import { isMuted, setMuted, wakeSound } from "./sound.ts";
-import { api, createScreens, judgeShift } from "./standin.ts";
+import { createScreens } from "./ui/index.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage") ?? makeStage();
 const stage = new Stage(canvas);
@@ -27,7 +29,7 @@ const controls = new Controls(
 	},
 	press,
 );
-const kit: Kit = { stage, scroll, controls, screens, api, judge: judgeShift };
+const kit: Kit = { stage, scroll, controls, screens, api: { askDoor, askWave }, judge: judgeShift };
 
 /** The canvas normally comes with the page. */
 function makeStage(): HTMLCanvasElement {
@@ -70,15 +72,15 @@ const bouncerOf = (shift: ShiftId): BouncerId => {
 	return bouncer === "choose" ? "pintu" : bouncer;
 };
 
-/** Title, briefing, shift, result, and round again. */
-async function game(): Promise<never> {
-	for (;;) {
-		let setup = await screens.title();
+/** Title, briefing, shift, result, and round again. A linked start skips the first two once. */
+async function game(linked: Start | null): Promise<never> {
+	for (let first = linked; ; ) {
+		let setup = first?.setup ?? (await screens.title());
 		for (let playing = true; playing; ) {
 			const shift = SHIFTS[setup.shift];
-			const rule = await screens.briefing(shift, setup);
-			const result = await playShift({ shift, setup, rule, seed: newSeed(setup) });
-			const choice = await screens.result(result);
+			const start = first ?? { shift, setup, rule: await screens.briefing(shift, setup), seed: newSeed(setup) };
+			first = null;
+			const choice = await screens.result(await playShift(start));
 			const next = SHIFT_IDS[SHIFT_IDS.indexOf(setup.shift) + 1];
 			if (choice === "home" || (choice === "next" && !next)) playing = false;
 			else if (choice === "next" && next) setup = { ...setup, shift: next, bouncer: bouncerOf(next) };
@@ -136,6 +138,4 @@ const fonts = ["400 40px 'Rozha One'", "500 24px Khand", "600 24px Khand", "700 
 await Promise.all(fonts.map((font) => document.fonts.load(font)));
 forgetWidths();
 requestAnimationFrame(frame);
-const linked = linkedStart();
-if (linked) await screens.result(await playShift(linked));
-await game();
+await game(linkedStart());
