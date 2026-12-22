@@ -3,6 +3,7 @@ import { STREET } from "./draw/places.ts";
 import type { Stage } from "./draw/stage.ts";
 
 export type Command = "slate" | "pause" | "mute";
+export type Mode = "play" | "paused" | "off";
 
 interface Finger {
 	job: "focus" | "throw";
@@ -24,8 +25,8 @@ const isTyping = (target: EventTarget | null): boolean =>
 export class Controls {
 	/** True once somebody has used a finger, so that hints can say the right thing. */
 	touch = matchMedia("(hover: none) and (pointer: coarse)").matches;
-	/** False while a screen is open: then the page belongs to the screen. */
-	private listening = false;
+	/** "off" while a screen is open: then the page belongs to the screen. */
+	private mode: Mode = "off";
 	private space = false;
 	private readonly fingers = new Map<number, Finger>();
 	private oye = false;
@@ -45,6 +46,17 @@ export class Controls {
 			if (event.code === "Space") this.space = false;
 		});
 		addEventListener("blur", () => this.release());
+		// Paused: a click anywhere on the picture goes on, and does nothing else.
+		addEventListener(
+			"pointerdown",
+			(event) => {
+				if (this.mode !== "paused" || !(event.target instanceof Element) || !event.target.closest("#stage, #scroll")) return;
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				this.command("pause");
+			},
+			{ capture: true },
+		);
 		canvas.addEventListener("pointerdown", (event) => this.down(event));
 		canvas.addEventListener("pointermove", (event) => this.move(event));
 		for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
@@ -57,8 +69,8 @@ export class Controls {
 		canvas.style.userSelect = "none";
 	}
 
-	listen(on: boolean): void {
-		this.listening = on;
+	set(mode: Mode): void {
+		this.mode = mode;
 		this.release();
 	}
 
@@ -71,7 +83,7 @@ export class Controls {
 	}
 
 	shout(): void {
-		if (this.listening) this.oye = true;
+		if (this.mode === "play") this.oye = true;
 	}
 
 	/** What the player is doing right now. Shouts and throws count once. */
@@ -89,10 +101,15 @@ export class Controls {
 	}
 
 	private keyDown(event: KeyboardEvent): void {
-		if (!this.listening || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+		if (this.mode === "off" || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+		if (this.mode === "paused") {
+			if (!["Space", "Enter", "KeyP", "Escape", "KeyM"].includes(event.code)) return;
+			event.preventDefault();
+			if (!event.repeat) this.command(event.code === "KeyM" ? "mute" : "pause");
+			return;
+		}
 		switch (event.code) {
 			case "Space":
-				if (event.target instanceof HTMLButtonElement) return;
 				this.space = true;
 				break;
 			case "KeyF": {
@@ -121,7 +138,7 @@ export class Controls {
 	}
 
 	private down(event: PointerEvent): void {
-		if (!this.listening || event.button > 0) return;
+		if (this.mode !== "play" || event.button > 0) return;
 		event.preventDefault();
 		this.touch = event.pointerType === "touch";
 		const spot = this.stage.locate(event.clientX, event.clientY);

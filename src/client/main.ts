@@ -3,78 +3,139 @@ import "@fontsource/khand/500.css";
 import "@fontsource/khand/600.css";
 import "@fontsource/khand/700.css";
 import "@fontsource/kalam/700.css";
-import { backupDoor, SHIFTS } from "../shared/content/index.ts";
+import { SHIFT_IDS, SHIFTS } from "../shared/content/index.ts";
+import type { BouncerId, Setup, ShiftId } from "../shared/contract.ts";
 import { Stage } from "./draw/stage.ts";
 import { forgetWidths } from "./draw/text.ts";
 import { Controls } from "./input.ts";
-import { mixWave } from "./world/mix.ts";
-import type { GameWorld } from "./world/scene.ts";
-import { createWorld } from "./world/world.ts";
+import { Scroll } from "./scroll/scroll.ts";
+import { type Kit, ShiftRun, type Start } from "./shift.ts";
+import { isMuted, setMuted, wakeSound } from "./sound.ts";
+import { api, createScreens, judgeShift } from "./standin.ts";
 
-/** Stand-in until the screens arrive: the page is one canvas and shift 1 starts by itself. */
-const app = document.querySelector<HTMLElement>("#app") ?? document.body;
-const canvas = document.createElement("canvas");
-canvas.id = "stage";
-canvas.tabIndex = 0;
-canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;outline:none";
-app.append(canvas);
-document.body.style.cssText = "margin:0;overflow:hidden;background:#1C1714";
-
+const canvas = document.querySelector<HTMLCanvasElement>("#stage") ?? makeStage();
 const stage = new Stage(canvas);
-let world: GameWorld;
-let wave = 1;
-const shift = SHIFTS.hostel;
+const scroll = new Scroll(document.body);
+const screens = createScreens();
+let run: ShiftRun | null = null;
+
 const controls = new Controls(
 	stage,
 	() => {
-		const bothering = world.scene.actors.filter(({ state }) => state === "tugging" || state === "intruding");
+		const bothering = run?.world.scene.actors.filter(({ state }) => state === "tugging" || state === "intruding") ?? [];
 		return bothering.sort((a, b) => b.x - a.x)[0]?.ping.id ?? null;
 	},
-	() => {},
+	press,
 );
+const kit: Kit = { stage, scroll, controls, screens, api, judge: judgeShift };
 
-function begin(): void {
-	wave = 1;
-	world = createWorld({
+/** The canvas normally comes with the page. */
+function makeStage(): HTMLCanvasElement {
+	const made = document.createElement("canvas");
+	made.id = "stage";
+	made.tabIndex = 0;
+	made.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;outline:none";
+	document.body.style.cssText = "margin:0;overflow:hidden;background:#1C1714";
+	document.body.append(made);
+	return made;
+}
+
+function press(button: "slate" | "oye" | "pause" | "mute"): void {
+	wakeSound();
+	if (button === "mute") setMuted(!isMuted());
+	if (button === "pause") run?.togglePause();
+	if (button === "oye") run?.shout();
+	if (button === "slate") void run?.openSlate();
+}
+
+const isMock = new URLSearchParams(location.search).has("mock");
+
+/** Starts one evening and waits for how it ends. */
+async function playShift(start: Start) {
+	run = new ShiftRun(kit, start);
+	if (isMock) Object.assign(window, { mummy: run.world });
+	const result = await run.result;
+	run = null;
+	return result;
+}
+
+const newSeed = (setup: Setup): number => {
+	const today = new Date();
+	const day = today.getFullYear() * 10000 + today.getMonth() * 100 + today.getDate();
+	return setup.mode === "daily" ? day : Math.floor(Math.random() * 1e9);
+};
+
+const bouncerOf = (shift: ShiftId): BouncerId => {
+	const { bouncer } = SHIFTS[shift];
+	return bouncer === "choose" ? "pintu" : bouncer;
+};
+
+/** Title, briefing, shift, result, and round again. */
+async function game(): Promise<never> {
+	for (;;) {
+		let setup = await screens.title();
+		for (let playing = true; playing; ) {
+			const shift = SHIFTS[setup.shift];
+			const rule = await screens.briefing(shift, setup);
+			const result = await playShift({ shift, setup, rule, seed: newSeed(setup) });
+			const choice = await screens.result(result);
+			const next = SHIFT_IDS[SHIFT_IDS.indexOf(setup.shift) + 1];
+			if (choice === "home" || (choice === "next" && !next)) playing = false;
+			else if (choice === "next" && next) setup = { ...setup, shift: next, bouncer: bouncerOf(next) };
+		}
+	}
+}
+
+/** ?shift=library&wave=2&seed=5&rule=... goes straight there, for tests. */
+function linkedStart(): Start | null {
+	const link = new URLSearchParams(location.search);
+	const id = SHIFT_IDS.find((each) => each === link.get("shift"));
+	return id ? startAt(id, Number(link.get("wave")) || 1, Number(link.get("seed")) || 5, link.get("rule")) : null;
+}
+
+function startAt(id: ShiftId, firstWave = 1, seed = 5, rule: string | null = null): Start {
+	const shift = SHIFTS[id];
+	const names = shift.vips.map(({ name }) => name.split(",")[0]).join(" and ");
+	return {
 		shift,
-		bouncer: "pintu",
-		seed: 5,
-		rule: "Block everyone except Mummy",
-		ask: async (rule, faces) => {
-			await new Promise((done) => setTimeout(done, 700));
-			return backupDoor("pintu", rule, faces);
-		},
-	});
-	stage.open(shift, "pintu");
-	world.startWave(shift.openers);
-	Object.assign(window, { mummy: world });
-	controls.listen(true);
+		setup: { mode: "week", shift: id, bouncer: bouncerOf(id), task: "", tempt: "" },
+		rule: rule ?? (id === "hostel" ? "Block everyone except Mummy" : `Only ${names}`),
+		seed,
+		firstWave,
+	};
 }
 
 let last = performance.now();
-let over = 0;
 function frame(now: number): void {
 	const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
 	last = now;
-	world.update(dt, controls.read());
-	for (const event of world.takeEvents()) {
-		stage.react(event);
-		if (event.type === "wave-over") {
-			world.startWave(mixWave(shift.backupBait[wave - 1] ?? [], shift.laterVips[wave - 1] ?? []));
-			wave += 1;
-		}
-		if (event.type === "finished" || event.type === "deadline") over = 4;
-	}
-	stage.draw({ scene: world.scene, view: world.view, task: shift.task, hint: null, dt });
-	if (over > 0) {
-		over -= dt;
-		if (over <= 0) begin();
-	}
+	run?.frame(dt);
 	requestAnimationFrame(frame);
+}
+
+screens.onButton(press);
+for (const start of ["pointerdown", "keydown"]) addEventListener(start, wakeSound, { capture: true });
+addEventListener("blur", () => run?.togglePause(true));
+document.addEventListener("visibilitychange", () => {
+	if (document.hidden) run?.togglePause(true);
+});
+if (import.meta.env.DEV) {
+	const tools = {
+		get world() {
+			return run?.world;
+		},
+		get screen() {
+			return run?.screen ?? "menu";
+		},
+		jump: (id: ShiftId, wave = 1, seed = 5) => playShift(startAt(id, wave, seed)),
+	};
+	Object.assign(window, { game: tools });
 }
 
 const fonts = ["400 40px 'Rozha One'", "500 24px Khand", "600 24px Khand", "700 24px Khand", "700 24px Kalam"];
 await Promise.all(fonts.map((font) => document.fonts.load(font)));
 forgetWidths();
-begin();
 requestAnimationFrame(frame);
+const linked = linkedStart();
+if (linked) await screens.result(await playShift(linked));
+await game();

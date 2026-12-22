@@ -7,7 +7,7 @@ import { drawClock, drawDesk, drawFan, drawLamp, drawLaptop } from "./desk.ts";
 import { Effects } from "./effects.ts";
 import { clamp, INK, mix, Pen, softBox } from "./ink.ts";
 import { type Camera, contains, type Layout, layOut, toWorld } from "./layout.ts";
-import { drawBigCard, drawBubble, drawRibbon, drawSlate, drawTag } from "./paper.ts";
+import { drawBigCard, drawBubble, drawPauseCard, drawRibbon, drawSlate, drawTag } from "./paper.ts";
 import { drawChai, drawMummy, drawPing, drawUnmasked, KIND_INK } from "./ping.ts";
 import { ROOM, STREET } from "./places.ts";
 import { paintRoom } from "./scenery/room.ts";
@@ -231,6 +231,14 @@ export class Stage {
 		this.inside(layout.street, this.scenery.street, push(3), push(4), () => this.drawStreet(frame));
 		this.inside(layout.room, this.scenery.room, push(5) * 0.7, push(6) * 0.7, () => this.drawRoom(frame, view));
 		this.drawFrame();
+	}
+
+	/** Covers the picture, so that a pause can't be used to read ahead. */
+	drawPaused(how: string): void {
+		this.measure();
+		const { layout, sharpness, pen } = this;
+		pen.ctx.setTransform(sharpness, 0, 0, sharpness, 0, 0);
+		drawPauseCard(pen, layout.width, layout.height, how);
 	}
 
 	/** Runs a drawing inside one panel, in that panel's own units. */

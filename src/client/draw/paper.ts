@@ -270,3 +270,24 @@ export function drawRibbon(pen: Pen, text: string, x: number, y: number, shown: 
 		pop(shown, 1.6) * boost,
 	);
 }
+
+/** A closed shutter with one word on it. Drawn in plain page pixels. */
+export function drawPauseCard(pen: Pen, w: number, h: number, how: string): void {
+	const { ctx } = pen;
+	const size = clamp(Math.min(w, h) / 620, 0.62, 1.3);
+	ctx.fillStyle = INK.indigo;
+	ctx.fillRect(0, 0, w, h);
+	pen.rays(w / 2, h / 2, Math.hypot(w, h), 20, 0.08, pen.dots(INK.mint, 9, 0.14), 90 * size);
+	pen.at(
+		w / 2,
+		h / 2,
+		() => {
+			pen.shape(box(-190, -92, 380, 184), { fill: INK.cream, sharp: true, line: 6, seed: 4 });
+			pen.shape(box(-178, -80, 356, 160), { sharp: true, line: 2.5, lineInk: INK.red, seed: 5 });
+			pen.write("Paused", 0, 6, { size: 66, font: FONT.title, weight: 400, align: "center", ink: INK.red });
+			pen.write(how, 0, 50, { size: 25, weight: 600, align: "center" });
+		},
+		-0.02,
+		size,
+	);
+}

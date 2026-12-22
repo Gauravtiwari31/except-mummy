@@ -1,0 +1,53 @@
+#scroll {
+	position: fixed;
+	inset: 0;
+	z-index: 20;
+	overflow: hidden;
+	background: #1c1714;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+#scroll[hidden] {
+	display: none;
+}
+
+#scroll canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.put-down {
+	--held: 0;
+	position: absolute;
+	translate: -50% -50%;
+	min-width: 232px;
+	padding: 12px 24px 10px;
+	border: 5px solid #1c1714;
+	background:
+		linear-gradient(#f2a81d, #f2a81d) no-repeat left / calc(var(--held) * 100%) 100%,
+		#f4e6c3;
+	box-shadow: 6px 6px 0 #1c1714;
+	color: #1c1714;
+	font: 700 30px/1 "Khand", sans-serif;
+	cursor: pointer;
+	touch-action: none;
+	transition:
+		left 0.17s cubic-bezier(0.3, 1.6, 0.5, 1),
+		top 0.17s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.put-down small {
+	display: block;
+	margin-top: 5px;
+	font: 600 17px/1 "Khand", sans-serif;
+}
+
+.put-down.is-held {
+	box-shadow: 2px 2px 0 #1c1714;
+	transform: translate(4px, 4px);
+}
