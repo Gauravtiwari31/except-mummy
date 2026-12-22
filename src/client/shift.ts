@@ -236,11 +236,12 @@ export class ShiftRun {
 				break;
 			case "trapped":
 				play("trap");
-				scroll.open(this.start.seed + event.times);
+				scroll.open(this.start.seed + event.times, stage.phone, event.times > 1 ? this.start.setup.tempt.trim() : "");
 				break;
 			case "escaped":
 				this.mode = "cost";
 				this.kit.controls.set("off");
+				hum(null);
 				holdSound(true);
 				scroll.showCost(event.minutesLost);
 				break;

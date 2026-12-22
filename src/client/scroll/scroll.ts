@@ -18,8 +18,10 @@ const CLASHES = [
 	[INK.indigo, INK.gold],
 	[INK.cream, INK.red],
 ] as const;
-const AFTER_DODGE = ["One more?", "Wait for it.", "So close.", "Just this one.", "Nice try."];
-const FLAT_SECONDS = 1.7;
+/** What it says while it jumps out of your hand. */
+const AFTER_DODGE = ["Just one more.", "This one is only 20 seconds.", "But the goat.", "Part 2 is next.", "You were almost at the good bit."];
+/** Seconds of nothing after The Scroll: the words come late, the small print later. */
+const FLAT = { all: 2.3, words: 0.3, small: 1 };
 
 /** The Scroll: a feed that takes over the whole window until you put it down. */
 export class Scroll {
@@ -29,6 +31,10 @@ export class Scroll {
 	private readonly canvas = document.createElement("canvas");
 	private readonly button = document.createElement("button");
 	private readonly label = document.createElement("small");
+	private readonly plea = document.createElement("span");
+	private pleas = 0;
+	private origin: readonly [number, number] = [0, 0];
+	private lastDodges = 0;
 	private readonly pen: Pen;
 	private reels: Reel[] = REELS;
 	private place = 0;
@@ -49,7 +55,9 @@ export class Scroll {
 		this.button.type = "button";
 		// Space already works from anywhere, so the button never takes the keyboard.
 		this.button.tabIndex = -1;
-		this.button.append("Put it down", this.label);
+		this.plea.className = "plea";
+		this.plea.setAttribute("role", "status");
+		this.button.append(this.plea, "Put it down", this.label);
 		this.box.append(this.canvas, this.button);
 		parent.append(this.box);
 
@@ -67,11 +75,16 @@ export class Scroll {
 		return !this.box.hidden;
 	}
 
-	open(seed: number): void {
+	/** `origin` is where the phone is. `tempt` is what the player said distracts them. */
+	open(seed: number, origin: readonly [number, number], tempt = ""): void {
 		const random = createRandom(seed);
 		this.reels = REELS.map((reel) => ({ reel, order: random.next() }))
 			.sort((a, b) => a.order - b.order)
 			.map(({ reel }) => reel);
+		if (tempt) this.reels.splice(2, 0, { ...(REELS[0] as Reel), icon: "👀", title: `${tempt}: part 2`, by: "@picked_just_for_you" });
+		this.origin = origin;
+		this.lastDodges = 99;
+		this.plea.textContent = "";
 		this.place = this.from = this.rest = this.time = 0;
 		this.caption.w = 0;
 		this.flat = null;
@@ -88,7 +101,7 @@ export class Scroll {
 
 	/** Silence, and what it cost. */
 	showCost(minutes: number): void {
-		this.flat = { minutes, left: FLAT_SECONDS };
+		this.flat = { minutes, left: FLAT.all };
 		this.button.hidden = true;
 		this.held = false;
 	}
@@ -101,6 +114,8 @@ export class Scroll {
 		const [w, h] = this.measure();
 		pen.ctx.fillStyle = INK.black;
 		pen.ctx.fillRect(0, 0, w, h);
+		const age = FLAT.all - flat.left;
+		if (age < FLAT.words) return true;
 		const { minutes } = flat;
 		const text = `That was ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
 		const block = fit(text, { width: Math.min(w - 40, 900), lines: 2, size: clamp(w * 0.062, 34, 72), smallest: 26, weight: 400, font: FONT.title });
@@ -108,12 +123,18 @@ export class Scroll {
 			const y = h / 2 + (i - (block.lines.length - 1) / 2) * block.size * 1.15 + block.size * 0.3;
 			pen.write(line, w / 2, y, { size: block.size, font: FONT.title, weight: 400, ink: INK.cream, align: "center" });
 		});
+		if (age > FLAT.small) {
+			const seen = Math.max(1, this.from);
+			const small = `You saw ${seen} ${seen === 1 ? "video" : "videos"}. Name one.`;
+			pen.write(small, w / 2, h / 2 + block.size * (block.lines.length * 0.6 + 0.9), { size: clamp(w * 0.024, 20, 28), weight: 600, ink: INK.gold, align: "center" });
+		}
 		return flat.left > 0;
 	}
 
 	draw(trap: Trap, clock: string, dt: number, spaceKey: boolean): void {
 		this.time += dt;
-		this.button.hidden = false;
+		// First the mouth, then the way out.
+		this.button.hidden = trap.t < 0.36;
 		const [w, h] = this.measure();
 		this.pen.boil = Math.floor(this.time * 11) % 7;
 		this.advance(dt, trap);
@@ -272,9 +293,17 @@ export class Scroll {
 		button.style.marginLeft = `${this.pushInside(trap.spot.x)}px`;
 		button.style.setProperty("--held", trap.hold.toFixed(3));
 		button.classList.toggle("is-held", trap.hold > 0 && !trap.mustRelease);
+		if (trap.dodgesLeft < this.lastDodges && this.lastDodges !== 99) {
+			this.plea.textContent = AFTER_DODGE[this.pleas % AFTER_DODGE.length] ?? "";
+			this.pleas += 1;
+			this.plea.classList.toggle("odd", this.pleas % 2 === 1);
+			this.plea.classList.toggle("even", this.pleas % 2 === 0);
+		}
+		this.lastDodges = trap.dodgesLeft;
+		if (trap.hold > 0.45) this.plea.textContent = "";
 		const dodged = trap.dodgesLeft < Math.min(trap.times, 3);
 		const how = spaceKey ? "Hold SPACE" : "Hold it";
-		const text = trap.mustRelease && dodged ? `${AFTER_DODGE[(trap.times + trap.dodgesLeft) % AFTER_DODGE.length]} Let go, hold again` : how;
+		const text = trap.mustRelease && dodged ? "Let go, then hold again" : how;
 		if (label.textContent !== text) label.textContent = text;
 	}
 
@@ -293,11 +322,12 @@ export class Scroll {
 		ctx.fillStyle = INK.black;
 		ctx.beginPath();
 		ctx.rect(0, 0, w, h);
-		const reach = Math.hypot(w, h) * 0.62 * open;
+		const [x, y] = this.origin;
+		const reach = Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) * 1.27 * open;
 		for (let i = 0; i <= 26; i++) {
 			const a = (i / 26) * Math.PI * 2;
 			const r = reach * (i % 2 ? 1 : 0.8) + easeOut(open) * 4;
-			ctx[i ? "lineTo" : "moveTo"](w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r);
+			ctx[i ? "lineTo" : "moveTo"](x + Math.cos(a) * r, y + Math.sin(a) * r);
 		}
 		ctx.fill("evenodd");
 		if (t < 0.36) {

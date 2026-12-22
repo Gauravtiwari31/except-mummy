@@ -205,6 +205,24 @@ export class Effects {
 		});
 	}
 
+	/** An old telephone, and the whole room hears it: jagged rings from wall to wall. */
+	ringing(x: number, y: number): void {
+		this.add("room", 1.25, (pen, age) => {
+			for (let ring = 0; ring < 5; ring++) {
+				const t = age * 1.5 - ring * 0.27;
+				if (t <= 0 || t >= 1) continue;
+				const points: number[] = [];
+				for (let i = 0; i < 44; i++) {
+					const a = (i / 44) * Math.PI * 2;
+					const r = (40 + easeOut(t) * 520) * (i % 2 ? 1 : 0.9);
+					points.push(x + Math.cos(a) * r, y + Math.sin(a) * r);
+				}
+				pen.shape(points, { sharp: true, line: 15 * (1 - t) + 3, lineInk: INK.black, seed: ring });
+				pen.shape(points, { sharp: true, line: 9 * (1 - t) + 0.5, lineInk: ring % 2 ? INK.red : INK.gold, seed: ring });
+			}
+		}, true);
+	}
+
 	/** Paper scraps for a finished job. */
 	confetti(panel: Panel, width: number): void {
 		const inks = [INK.red, INK.gold, INK.cream, INK.mint];

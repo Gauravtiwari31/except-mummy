@@ -65,3 +65,51 @@
 		font-size: 17px;
 	}
 }
+
+/* What it says when it jumps away. */
+.put-down .plea {
+	position: absolute;
+	left: 50%;
+	bottom: calc(100% + 14px);
+	width: max-content;
+	max-width: 290px;
+	padding: 9px 16px 6px;
+	translate: -50% 0;
+	border: 5px solid #1c1714;
+	background: #d8372a;
+	color: #f4e6c3;
+	font: 700 27px/1.05 "Khand", sans-serif;
+	pointer-events: none;
+}
+
+.put-down .plea:empty {
+	display: none;
+}
+
+.put-down .plea.odd {
+	animation: plea-odd 0.22s cubic-bezier(0.3, 1.7, 0.5, 1);
+	rotate: -3deg;
+}
+
+.put-down .plea.even {
+	animation: plea-even 0.22s cubic-bezier(0.3, 1.7, 0.5, 1);
+	rotate: 3deg;
+}
+
+@keyframes plea-odd {
+	from {
+		scale: 0.3;
+	}
+}
+
+@keyframes plea-even {
+	from {
+		scale: 0.3;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.put-down .plea {
+		animation: none;
+	}
+}

@@ -266,11 +266,14 @@ export function drawBubble(
 }
 
 /** A small printed label: what something turned out to be. */
-export function drawTag(pen: Pen, text: string, x: number, y: number, shown: number, fill: string = INK.cream, limits?: readonly [number, number]): void {
+export function drawTag(pen: Pen, text: string, x: number, y: number, shown: number, fill: string = INK.cream, limits?: readonly [number, number], small = ""): void {
 	if (shown <= 0.02 || pen.shadow) return;
 	const block = fit(text, { width: 210, lines: 2, size: 21, smallest: 17, weight: 700 });
-	const w = Math.max(...block.lines.map((line) => widthOf(line, block.size, 700))) + 24;
-	const h = block.lines.length * block.size + 13;
+	const print = small ? fit(small, { width: 200, lines: 2, size: 17, smallest: 15, weight: 600 }) : null;
+	const widest = [...block.lines.map((line) => widthOf(line, block.size, 700)), ...(print?.lines ?? []).map((line) => widthOf(line, print?.size ?? 17, 600))];
+	const w = Math.max(...widest) + 24;
+	const top = block.lines.length * block.size + 13;
+	const h = top + (print ? print.lines.length * print.size + 6 : 0);
 	const centre = limits ? clamp(x, limits[0] + w / 2 + 6, limits[1] - w / 2 - 6) : x;
 	pen.at(
 		centre,
@@ -279,6 +282,11 @@ export function drawTag(pen: Pen, text: string, x: number, y: number, shown: num
 			pen.shape(box(-w / 2, -h, w, h), { fill, sharp: true, line: 3.5, seed: text.length, slip: 0.7 });
 			block.lines.forEach((line, row) =>
 				pen.write(line, 0, -h + 5 + block.size * (row + 0.8), { size: block.size, weight: 700, align: "center", ink: textOn(fill) }),
+			);
+			if (!print) return;
+			pen.stroke([-w / 2 + 12, -h + top - 1, w / 2 - 12, -h + top - 2], 2.4, INK.red, 5);
+			print.lines.forEach((line, row) =>
+				pen.write(line, 0, -h + top + print.size * (row + 0.86), { size: print.size, weight: 600, align: "center", ink: INK.red }),
 			);
 		},
 		-0.03,

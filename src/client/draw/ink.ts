@@ -107,6 +107,8 @@ export class Pen {
 	boil = 0;
 	/** Draws dark shapes with pale edges, and no words. */
 	shadow = false;
+	/** The edge of those dark shapes. Brighter for whoever is worth a look. */
+	rim: string = SHADOW.line;
 	private patterns = new Map<string, CanvasPattern | null>();
 
 	constructor(ctx: CanvasRenderingContext2D) {
@@ -154,10 +156,10 @@ export class Pen {
 		}
 		if (line > 0) {
 			this.trace(points, sharp, open, seed, wobble, 0, 0);
-			ctx.lineWidth = this.shadow ? Math.min(line, 3) : line;
+			ctx.lineWidth = this.shadow ? Math.min(line, 3.4) : line;
 			ctx.lineJoin = "round";
 			ctx.lineCap = "round";
-			ctx.strokeStyle = this.shadow ? SHADOW.line : (look.lineInk ?? INK.black);
+			ctx.strokeStyle = this.shadow ? this.rim : (look.lineInk ?? INK.black);
 			ctx.stroke();
 		}
 	}
@@ -230,7 +232,7 @@ export class Pen {
 		ctx.lineCap = "round";
 		this.trace(points, false, true, seed, 0.7, 0, 0);
 		ctx.lineWidth = width + line * 2;
-		ctx.strokeStyle = this.shadow ? SHADOW.line : INK.black;
+		ctx.strokeStyle = this.shadow ? this.rim : INK.black;
 		ctx.stroke();
 		if (width <= 0) return;
 		const [dx, dy] = this.shadow ? LINED_UP : (PLATE[fill] ?? LINED_UP);
@@ -247,7 +249,7 @@ export class Pen {
 		ctx.lineJoin = "round";
 		ctx.lineCap = "round";
 		ctx.lineWidth = width;
-		ctx.strokeStyle = this.shadow ? SHADOW.line : ink;
+		ctx.strokeStyle = this.shadow ? this.rim : ink;
 		ctx.stroke();
 	}
 

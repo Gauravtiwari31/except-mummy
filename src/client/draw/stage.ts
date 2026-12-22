@@ -1,4 +1,4 @@
-import type { BouncerId, Shift, Vip, WorldEvent, WorldView } from "../../shared/contract.ts";
+import type { BouncerId, Ping, Shift, Vip, WorldEvent, WorldView } from "../../shared/contract.ts";
 import { bouncerSays } from "../../shared/content/index.ts";
 import type { Actor, Door, Scene } from "../world/scene.ts";
 import { TUNING } from "../world/tuning.ts";
@@ -83,6 +83,10 @@ export class Stage {
 	private push = 0;
 	/** Seconds of unbroken work. */
 	private held = 0;
+	/** Who has just lost a disguise. The label stays up even when he is thrown out at once. */
+	private unmasked: { ping: Ping; age: number; x: number; y: number } | null = null;
+	/** How close the last tug came to opening The Scroll. */
+	private tug = { id: "", t: 0 };
 
 	constructor(canvas: HTMLCanvasElement) {
 		const ctx = canvas.getContext("2d", { alpha: false });
@@ -105,6 +109,7 @@ export class Stage {
 		this.ending = null;
 		this.dusk = 0.4;
 		this.pages = { landed: 0, flying: [], hit: 0 };
+		this.unmasked = null;
 	}
 
 	/** Another tenth of the work is done. */
@@ -184,14 +189,18 @@ export class Stage {
 				this.stampAge = 0;
 				this.shake = Math.max(this.shake, 3);
 				if (event.flipped) {
-					this.bouncer.nudge("rise", 260);
-					effects.shout("street", 300, 380, "OYE!", INK.gold, 62);
+					this.bouncer.nudge("rise", 620);
+					this.bouncer.nudge("squash", 3);
+					this.shake = 9;
+					effects.shout("street", 300, 428, "OYE!", INK.gold, 70);
+					effects.dust("street", STREET.bouncer.x, STREET.bouncer.y);
 				}
 				break;
 			}
 			case "intruder": {
 				const { kind, icon } = event.ping;
 				effects.unmask("room", ROOM.door.w - 4, 560, { kind, icon, quirk: 0.5 });
+				this.unmasked = { ping: event.ping, age: 0, x: ROOM.door.w, y: 560 };
 				this.lose(TUNING.intruder.minutes);
 				break;
 			}
@@ -199,7 +208,9 @@ export class Stage {
 				const actor = this.scene?.actors.find(({ ping }) => ping.id === event.ping.id);
 				const [x, y] = actor ? [actor.x, actor.y - 60] : [100, 500];
 				effects.impact("room", x, y);
-				effects.shout("room", clamp(x + 40, 90, 400), y - 90, pick(THROWS, event.ping.id), INK.mint, 38);
+				const close = this.tug.id === event.ping.id && this.tug.t > TUNING.intruder.tug - CLOSE_CALL;
+				// The word goes to the right, clear of the label that says who it was.
+				effects.shout("room", clamp(x + 190, 250, 400), y - 40, close ? "PHEW!" : pick(THROWS, event.ping.id), INK.mint, close ? 56 : 38);
 				effects.dust("room", x, 574);
 				this.shake = Math.max(this.shake, 5);
 				break;
@@ -211,8 +222,9 @@ export class Stage {
 				break;
 			case "call":
 				this.lose(TUNING.call.minutes);
-				effects.shout("room", 128, 268, "TRIN TRIN", INK.gold, 34);
-				this.shake = 6;
+				effects.ringing(226, 330);
+				effects.shout("room", 250, Math.max(216, this.layout.room.top + 122), "TRRRIN!", INK.gold, 54);
+				this.shake = 12;
 				break;
 			case "escaped":
 				this.lose(event.minutesLost);
@@ -351,6 +363,17 @@ export class Stage {
 		this.held = view.focusing ? this.held + dt : 0;
 		this.push = Math.max(0, this.push - dt * 2.4);
 		this.landPages(dt);
+		// The phone rings twice, and everything on the walls jumps with it.
+		if (scene.call && scene.call.t < 1 && scene.call.t % 0.5 < 0.32) this.shake = Math.max(this.shake, 9);
+		const tugging = scene.actors.find(({ state }) => state === "tugging");
+		if (tugging) this.tug = { id: tugging.ping.id, t: tugging.t };
+		if (this.unmasked) {
+			const label = this.unmasked;
+			label.age += dt;
+			const owner = scene.actors.find(({ ping, state }) => ping.id === label.ping.id && state !== "flicked");
+			if (owner) [label.x, label.y] = [owner.x, owner.y];
+			if (label.age > (owner ? 2.4 : UNMASKED_FOR)) this.unmasked = null;
+		}
 		this.sweatIn -= dt;
 		if (door.phase === "unsure" && this.sweatIn <= 0) {
 			this.sweatIn = 0.16;
@@ -547,6 +570,9 @@ export class Stage {
 		const judged = door.actor === actor && state === "door";
 		const flying = state === "kicked";
 		const nervous = judged && (door.phase === "reading" || door.phase === "unsure" || door.phase === "waiting");
+		// In the dark the visitors stand out, so that the outline tells you who is coming.
+		const rim = pen.rim;
+		if (pen.shadow) pen.rim = VISITOR_EDGE;
 		const cringe = judged && door.letIn === false && door.phase === "acting" ? 0.88 : 1;
 		pen.at(
 			actor.x,
@@ -569,6 +595,7 @@ export class Stage {
 			flying ? 1 + 0.25 * Math.exp(-actor.t * 9) : 2 - cringe,
 			flying ? 1 - 0.25 * Math.exp(-actor.t * 9) : cringe,
 		);
+		pen.rim = rim;
 	}
 
 	/* ---------- The room ---------- */
@@ -617,6 +644,7 @@ export class Stage {
 		if (pulling) this.phoneInYourFace(pulling.t / TUNING.intruder.tug);
 		for (const actor of people) this.guestWords(actor);
 		this.effects.draw(pen, "room");
+		this.whoItWas();
 		if (scene.call) this.phoneCall(scene.call.vip, scene.call.t);
 		this.ribbon("laptop", ROOM.ribbon.x, ROOM.ribbon.y, true, Math.max(1.25, this.layout.boost));
 		const intruder = people.find((actor) => actor.state === "intruding" || actor.state === "tugging");
@@ -680,9 +708,6 @@ export class Stage {
 		const { pen, layout } = this;
 		const { ping, state, t } = actor;
 		const limits = [layout.room.left, layout.room.left + layout.room.w / layout.room.scale] as const;
-		if (state === "intruding") {
-			drawTag(pen, ping.reveal, actor.x + 40, actor.y - 160, clamp(t / 0.2) * clamp((2.4 - t) / 0.12), INK.cream, limits);
-		}
 		if (state === "leaving") {
 			drawBubble(pen, {
 				text: ping.text,
@@ -696,6 +721,15 @@ export class Stage {
 				shown: clamp(t / 0.16) * clamp((1.7 - t) / 0.12),
 			});
 		}
+	}
+
+	/** What was under the disguise, and the trick that got it in. */
+	private whoItWas(): void {
+		if (!this.unmasked) return;
+		const { left, w, scale, top } = this.layout.room;
+		const { ping, age, x, y } = this.unmasked;
+		const small = ping.trick ? `Trick: ${ping.trick}` : "";
+		drawTag(this.pen, ping.reveal, x + 40, Math.max(y - 150, top + 96), clamp(age / 0.16), INK.cream, [left, left + w / scale], small);
 	}
 
 	/** The longer it tugs, the bigger the phone in front of your nose. */
@@ -733,7 +767,7 @@ export class Stage {
 			width: 380,
 			size: 26,
 			lines: 3,
-			shown: clamp(t / 0.18) * clamp((lasts - t) / 0.14),
+			shown: clamp((t - 0.4) / 0.18) * clamp((lasts - t) / 0.14),
 		});
 	}
 
@@ -743,6 +777,13 @@ export class Stage {
 	}
 
 	/* ---------- Where a finger is ---------- */
+
+	/** The phone in front of your nose, in window pixels. The Scroll comes out of it. */
+	get phone(): readonly [number, number] {
+		const { x, y, left, top, scale } = this.layout.room;
+		const box = this.canvas.getBoundingClientRect();
+		return [box.left + x + (214 - left) * scale, box.top + y + (344 - top) * scale];
+	}
 
 	locate(clientX: number, clientY: number): Spot {
 		const box = this.canvas.getBoundingClientRect();
@@ -771,6 +812,11 @@ export class Stage {
 	}
 }
 
+/** The label of an unmasked visitor stays at least this long. */
+const UNMASKED_FOR = 1.35;
+/** Thrown out this shortly before The Scroll opens: PHEW! */
+const CLOSE_CALL = 0.6;
+const VISITOR_EDGE = "#CFE0D2";
 const STREET_DOOR = TUNING.street.doorX;
 
 /** A stable choice, so that a replay shouts the same words. */
