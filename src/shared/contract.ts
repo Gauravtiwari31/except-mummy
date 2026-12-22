@@ -185,6 +185,10 @@ export interface ShiftLog {
 	scrollMinutes: number;
 	timesTrapped: number;
 	callsTaken: number;
+	/** Game minutes lost to junk that got inside, not counting The Scroll. */
+	interruptionMinutes?: number;
+	/** How often the player let go of the work to look at the street. */
+	looksUp?: number;
 }
 
 export interface World {
