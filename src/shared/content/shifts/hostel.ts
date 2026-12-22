@@ -13,7 +13,7 @@ export const hostel: Shift = {
 	vips: [
 		{
 			id: "mummy",
-			name: "Mummy",
+			name: "Mummy, your mother",
 			why: "Miss her once and she calls the warden.",
 			boost: "chai",
 			callLine: "Beta, why is your phone off? The warden is coming up.",
