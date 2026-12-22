@@ -872,16 +872,47 @@ h3 {
 		gap: 2px;
 		text-align: center;
 	}
-	.pick .who > :not(b) {
+	.pick {
+		position: relative;
+	}
+	.pick input {
+		position: absolute;
+		top: 0;
+		left: 0;
+	}
+	.pick .who > :not(b),
+	.columns:has(.picks) .person .who > span {
 		display: none;
 	}
 	.trait {
 		display: block;
-		min-height: 2.3em;
-		line-height: 1.15;
+		font-size: 16px;
+		line-height: 1.1;
+	}
+	.briefing .columns {
+		gap: 12px;
+		padding-top: 10px;
+	}
+	.briefing .column {
+		gap: 10px;
+	}
+	.briefing h2 {
+		font-size: 32px;
+	}
+	.briefing .who {
+		font-size: 16px;
+	}
+	.briefing .who b {
+		font-size: 19px;
+	}
+	.briefing .slate-editor {
+		gap: 10px;
 	}
 	.slate {
 		height: 168px;
+	}
+	.briefing .slate {
+		height: 146px;
 	}
 	.chalk,
 	.chalk-input {
