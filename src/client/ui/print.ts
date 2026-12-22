@@ -69,7 +69,15 @@ export const paper =
 	(pen, w, t) => {
 		const seed = seedOf(w, t);
 		pen.shape(box(7, 7, w - 2, t - 2), { fill: under, line: 0, sharp: true, seed });
-		pen.shape(box(0, 0, w, t), { fill: ink, line: 5, sharp: true, seed, shade: dots, depth: 13, slip: 0 });
+		pen.shape(box(0, 0, w, t), {
+			fill: ink,
+			line: 5,
+			sharp: true,
+			seed,
+			shade: dots,
+			depth: 13,
+			slip: 0,
+		});
 	};
 
 /** A solid block of ink: buttons, labels, banners. */
@@ -87,32 +95,74 @@ export const block =
 			wobble: 1.2,
 		});
 
+/** The one button that moves the player on. */
+export const mainButton = block(INK.gold, 5, INK.red);
+
 /** A strip of paper torn off a pad. */
 export const strip =
 	(ink: string = INK.cream): Print =>
 	(pen, w, t) =>
-		pen.shape(box(0, 0, w, t), { fill: ink, line: 3, sharp: true, seed: seedOf(w, t), slip: 0.8, wobble: 1.3 });
+		pen.shape(box(0, 0, w, t), {
+			fill: ink,
+			line: 3,
+			sharp: true,
+			seed: seedOf(w, t),
+			slip: 0.8,
+			wobble: 1.3,
+		});
 
 /** The slate that hangs beside the door in the game. */
 export const chalkboard: Print = (pen, w, t) => {
 	const edge = Math.min(17, w * 0.045);
-	pen.shape(box(0, 0, w, t), { fill: INK.skin, line: 5, sharp: true, shade: INK.black, depth: 8, seed: 11 });
-	pen.shape(box(edge, edge, w - edge * 2, t - edge * 2), { fill: INK.black, line: 3, sharp: true, seed: 12 });
+	pen.shape(box(0, 0, w, t), {
+		fill: INK.skin,
+		line: 5,
+		sharp: true,
+		shade: INK.black,
+		depth: 8,
+		seed: 11,
+	});
+	pen.shape(box(edge, edge, w - edge * 2, t - edge * 2), {
+		fill: INK.black,
+		line: 3,
+		sharp: true,
+		seed: 12,
+	});
 	// Where the last rule was wiped off.
 	const smear = "#2E2824";
-	pen.stroke([edge + 24, t - edge - 26, edge + 80, t - edge - 33, edge + 150, t - edge - 24], 8, smear, 3);
-	pen.stroke([w - edge - 130, edge + 26, w - edge - 78, edge + 19, w - edge - 30, edge + 27], 8, smear, 5);
+	pen.stroke(
+		[edge + 24, t - edge - 26, edge + 80, t - edge - 33, edge + 150, t - edge - 24],
+		8,
+		smear,
+		3,
+	);
+	pen.stroke(
+		[w - edge - 130, edge + 26, w - edge - 78, edge + 19, w - edge - 30, edge + 27],
+		8,
+		smear,
+		5,
+	);
 	pen.stroke([w * 0.3, edge + 18, w * 0.42, edge + 14], 6, smear, 8);
 };
 
 export const starburst =
 	(ink: string, points = 14): Print =>
 	(pen, w, t) =>
-		pen.shape(star(w / 2, t / 2, w * 0.62, w * 0.49, points, 0.1, t / w), { fill: ink, line: 4, sharp: true, seed: points });
+		pen.shape(star(w / 2, t / 2, w * 0.62, w * 0.49, points, 0.1, t / w), {
+			fill: ink,
+			line: 4,
+			sharp: true,
+			seed: points,
+		});
 
 /** An emoji reprinted in our inks. */
 export function icon(emoji: string, size: number): HTMLCanvasElement {
-	const canvas = h("canvas", { class: "icon", "aria-hidden": "true", width: size * 2, height: size * 2 });
+	const canvas = h("canvas", {
+		class: "icon",
+		"aria-hidden": "true",
+		width: size * 2,
+		height: size * 2,
+	});
 	canvas.style.width = canvas.style.height = `${size}px`;
 	canvas.getContext("2d")?.drawImage(inkEmoji(emoji, 128, 6), 0, 0, size * 2, size * 2);
 	return canvas;

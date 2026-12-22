@@ -13,19 +13,29 @@ export function h<Tag extends keyof HTMLElementTagNameMap>(
 	const element = document.createElement(tag);
 	for (const [name, value] of Object.entries(props)) {
 		if (value === undefined || value === false) continue;
-		if (typeof value === "function") element.addEventListener(name.slice(2), value as EventListener);
+		if (typeof value === "function")
+			element.addEventListener(name.slice(2), value as EventListener);
 		else element.setAttribute(name, value === true ? "" : String(value));
 	}
-	for (const child of children) if (child !== null && child !== undefined && child !== false) element.append(String(child) === child ? child : (child as Node | string));
+	for (const child of children) {
+		if (child === null || child === undefined || child === false) continue;
+		element.append(typeof child === "number" ? String(child) : child);
+	}
 	return element;
 }
 
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-export const wait = (seconds: number): Promise<void> => new Promise((done) => setTimeout(done, seconds * 1000));
+export const wait = (seconds: number): Promise<void> =>
+	new Promise((done) => setTimeout(done, seconds * 1000));
 
-/** "Thursday evening" typed out letter by letter. Resolves early when `skip` says so. */
-export async function typeOut(target: HTMLElement, text: string, skip: () => boolean, perLetter = 0.028): Promise<void> {
+/** Types a line out letter by letter. Finishes at once when `skip` says so. */
+export async function typeOut(
+	target: HTMLElement,
+	text: string,
+	skip: () => boolean,
+	perLetter = 0.028,
+): Promise<void> {
 	// Screen readers get the whole line at once.
 	target.setAttribute("aria-label", text);
 	if (calm.matches) {

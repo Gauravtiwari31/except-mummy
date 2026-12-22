@@ -5,12 +5,15 @@ import { play, wakeSound } from "../sound.ts";
 import { keep, saved, today } from "../store.ts";
 import { h } from "./dom.ts";
 import { drawPoster } from "./poster.ts";
-import { animate, block, paper, penOn, print, strip } from "./print.ts";
+import { animate, mainButton, paper, penOn, print, strip } from "./print.ts";
 
 /** The same place and bouncer for everybody on the same day. */
 export function dailySetup(date = today()): { shift: ShiftId; bouncer: BouncerId } {
 	const days = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
-	return { shift: SHIFT_IDS[(days * 3) % SHIFT_IDS.length], bouncer: BOUNCER_IDS[(days * 2 + 1) % BOUNCER_IDS.length] };
+	return {
+		shift: SHIFT_IDS[(days * 3) % SHIFT_IDS.length],
+		bouncer: BOUNCER_IDS[(days * 2 + 1) % BOUNCER_IDS.length],
+	};
 }
 
 type Choice = ShiftId | "daily";
@@ -49,13 +52,25 @@ export function titleScreen(): { element: HTMLElement; done: Promise<Setup>; foc
 		drawPoster(pen, clientWidth, clientHeight, time);
 	});
 
-	const doing = blank("What should you be doing right now?", task, "my assignment", LIMITS.taskChars);
+	const doing = blank(
+		"What should you be doing right now?",
+		task,
+		"my assignment",
+		LIMITS.taskChars,
+	);
 	const always = blank("What always gets you?", tempt, "cricket", LIMITS.temptChars);
-	const start = print(h("button", { class: "button big", type: "submit", "data-main": true }, "Start"), block());
+	const start = print(
+		h("button", { class: "button big", type: "submit", "data-main": true }, "Start"),
+		mainButton,
+	);
 
 	// The first day without a star is the next one to play.
 	let choice: Choice = SHIFT_IDS.find((id) => !best[id]?.stars) ?? "hostel";
-	const tickets = h("div", { class: "tickets", role: "radiogroup", "aria-label": "Which evening?" });
+	const tickets = h("div", {
+		class: "tickets",
+		role: "radiogroup",
+		"aria-label": "Which evening?",
+	});
 	const choose = (next: Choice) => {
 		choice = next;
 		for (const ticket of tickets.querySelectorAll<HTMLElement>(".ticket")) {
@@ -80,17 +95,30 @@ export function titleScreen(): { element: HTMLElement; done: Promise<Setup>; foc
 			},
 			h("b", {}, day),
 			h("span", {}, place),
-			h("span", { class: "tiny-stars", "aria-label": `${stars} of 3 stars` }, "★".repeat(stars) + "☆".repeat(3 - stars)),
+			h(
+				"span",
+				{ class: "tiny-stars", "aria-label": `${stars} of 3 stars` },
+				"★".repeat(stars) + "☆".repeat(3 - stars),
+			),
 		);
-	for (const id of SHIFT_IDS) tickets.append(ticket(id, SHIFTS[id].day.slice(0, 3), SHIFTS[id].place, best[id]?.stars ?? 0));
+	for (const id of SHIFT_IDS)
+		tickets.append(ticket(id, SHIFTS[id].day.slice(0, 3), SHIFTS[id].place, best[id]?.stars ?? 0));
 	const played = daily?.date === today();
-	tickets.append(ticket("daily", "Today", streak > 1 ? `${streak} days in a row` : "Same for everyone", played ? daily.stars : 0));
+	tickets.append(
+		ticket(
+			"daily",
+			"Today",
+			streak > 1 ? `${streak} days in a row` : "Same for everyone",
+			played ? daily.stars : 0,
+		),
+	);
 	tickets.addEventListener("keydown", (event) => {
 		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
 		if (!step) return;
 		event.preventDefault();
 		const all = [...tickets.querySelectorAll<HTMLElement>(".ticket")];
-		const next = all[(all.findIndex((one) => one.dataset.choice === choice) + step + all.length) % all.length];
+		const next =
+			all[(all.findIndex((one) => one.dataset.choice === choice) + step + all.length) % all.length];
 		choose(next.dataset.choice as Choice);
 		next.focus();
 	});
@@ -110,7 +138,14 @@ export function titleScreen(): { element: HTMLElement; done: Promise<Setup>; foc
 				const setup: Pick<Setup, "mode" | "shift" | "bouncer"> =
 					choice === "daily"
 						? { mode: "daily", ...dailySetup() }
-						: { mode: "week", shift: choice, bouncer: SHIFTS[choice].bouncer === "choose" ? "pintu" : (SHIFTS[choice].bouncer as BouncerId) };
+						: {
+								mode: "week",
+								shift: choice,
+								bouncer:
+									SHIFTS[choice].bouncer === "choose"
+										? "pintu"
+										: (SHIFTS[choice].bouncer as BouncerId),
+							};
 				resolve({ ...setup, ...typed });
 			},
 		},

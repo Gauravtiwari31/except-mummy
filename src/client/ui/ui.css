@@ -78,6 +78,12 @@ textarea {
 	user-select: none;
 	transition: transform 90ms;
 }
+.button[data-main] {
+	color: var(--black);
+}
+.button[aria-disabled="true"] {
+	cursor: not-allowed;
+}
 .button.big {
 	font: 400 38px / 1.1 var(--shout);
 }
@@ -127,7 +133,7 @@ textarea {
 	flex-direction: column;
 	justify-content: center;
 	gap: clamp(14px, 2.6vh, 26px);
-	width: min(54vw, 760px);
+	width: min(53vw, 740px);
 	min-height: 100%;
 	padding: 24px 0 24px clamp(24px, 5vw, 84px);
 }

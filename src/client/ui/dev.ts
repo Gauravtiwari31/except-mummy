@@ -7,7 +7,11 @@ import "@fontsource/kalam/700.css";
 import { createScreens } from "./index.ts";
 
 const root = document.querySelector<HTMLElement>("#screens") ?? document.body;
-await Promise.all(["400 40px 'Rozha One'", "600 24px Khand", "700 24px Khand", "700 24px Kalam"].map((font) => document.fonts.load(font)));
+await Promise.all(
+	["400 40px 'Rozha One'", "600 24px Khand", "700 24px Khand", "700 24px Kalam"].map((font) =>
+		document.fonts.load(font),
+	),
+);
 const screens = createScreens(root);
 const which = new URLSearchParams(location.search).get("screen") ?? "title";
 if (which === "title") console.log(await screens.title());

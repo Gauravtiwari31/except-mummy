@@ -18,10 +18,7 @@ const PEEKING: Visitor[] = [
 	{ kind: "work", icon: "📚", x: -150, y: -10, size: 0.96 },
 	{ kind: "game", icon: "👾", x: 92, y: -6, size: 0.96 },
 	{ kind: "bank", icon: "🏦", x: 196, y: 2, size: 0.9 },
-	{ kind: "food", icon: "🍛", x: -372, y: -8, size: 0.95 },
-	{ kind: "sport", icon: "🏏", x: -484, y: 2, size: 0.92 },
-	{ kind: "chat", icon: "💬", x: -596, y: -6, size: 0.92 },
-	{ kind: "group", icon: "👥", x: -712, y: 0, size: 0.95 },
+	{ kind: "food", icon: "🍛", x: 292, y: -8, size: 0.95 },
 ];
 const WAITING: Visitor[] = [
 	{ kind: "shop", icon: "🛒", x: -272, y: -4, size: 1.1 },
@@ -34,7 +31,10 @@ const between = (time: number) => {
 	const amount = easeInOut(Math.sin(time * 0.9) * 1.6 + 0.5);
 	const [a, b] = [POSES.refusing, POSES.reading];
 	return Object.fromEntries(
-		Object.entries(a).map(([name, value]) => [name, mix(value, b[name as keyof typeof b], amount * 0.35)]),
+		Object.entries(a).map(([name, value]) => [
+			name,
+			mix(value, b[name as keyof typeof b], amount * 0.35),
+		]),
 	) as unknown as typeof a;
 };
 
@@ -54,8 +54,23 @@ export function drawPoster(pen: Pen, width: number, height: number, time: number
 		visitors.forEach(({ kind, icon, x: px, y, size }, i) => {
 			// Every now and then one of them jumps to see better.
 			const jump = card ? 0 : Math.max(0, Math.sin(time * 1.7 + i * 2.4)) ** 6 * 20;
-			const figure = { kind, icon, quirk: i / 7, walked: 0, moving: false, time: time + i, count: "214", card };
-			pen.at(px + Math.sin(time * 1.3 + i * 2) * 4, y - jump, () => drawPing(pen, { ...figure, mood: "sneaky" }), 0, size);
+			const figure = {
+				kind,
+				icon,
+				quirk: i / 7,
+				walked: 0,
+				moving: false,
+				time: time + i,
+				count: "",
+				card,
+			};
+			pen.at(
+				px + Math.sin(time * 1.3 + i * 2) * 4,
+				y - jump,
+				() => drawPing(pen, { ...figure, mood: "sneaky" }),
+				0,
+				size,
+			);
 		});
 
 	pen.at(
@@ -65,11 +80,28 @@ export function drawPoster(pen: Pen, width: number, height: number, time: number
 			pen.at(0, -WALL + 62, () => crowd(PEEKING, false));
 			const left = -x / scale - 20;
 			const long = width / scale + 40;
-			pen.shape(box(left, -WALL, long, WALL + 10), { fill: INK.mint, line: 4.5, sharp: true, seed: 9, slip: 0 });
+			pen.shape(box(left, -WALL, long, WALL + 10), {
+				fill: INK.mint,
+				line: 4.5,
+				sharp: true,
+				seed: 9,
+				slip: 0,
+			});
 			ctx.fillStyle = pen.dots(INK.teal, 9, 0.3);
 			ctx.fillRect(left, -WALL + 24, long, WALL);
-			pen.shape(box(left, -WALL - 3, long, 19), { fill: INK.cream, line: 4.5, sharp: true, seed: 14 });
-			pen.shape(box(left, 0, long, (height - floor) / scale + 40), { fill: INK.red, line: 5, sharp: true, seed: 4, slip: 0 });
+			pen.shape(box(left, -WALL - 3, long, 19), {
+				fill: INK.cream,
+				line: 4.5,
+				sharp: true,
+				seed: 14,
+			});
+			pen.shape(box(left, 0, long, (height - floor) / scale + 40), {
+				fill: INK.red,
+				line: 5,
+				sharp: true,
+				seed: 4,
+				slip: 0,
+			});
 			ctx.fillStyle = pen.dots(INK.black, 9, 0.3);
 			ctx.fillRect(left, 4, long, 16);
 		},
@@ -80,9 +112,15 @@ export function drawPoster(pen: Pen, width: number, height: number, time: number
 		x,
 		floor + 34 * scale,
 		() => {
-			crowd(WAITING, true);
+			crowd(wide ? WAITING.slice(1) : WAITING, true);
 			pen.at(0, 0, () => drawPintu(pen, between(time), time), 0, 1.16);
-			pen.at(150, 12, () => drawMummy(pen, { time, walked: 0, moving: false, carries: true }), 0, 1.16);
+			pen.at(
+				150,
+				12,
+				() => drawMummy(pen, { time, walked: 0, moving: false, carries: true }),
+				0,
+				1.16,
+			);
 		},
 		0,
 		scale,
