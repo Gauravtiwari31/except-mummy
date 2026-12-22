@@ -44,7 +44,7 @@ export const TUNING = {
 export const WORK_PACE: Record<ShiftId, number> = {
 	hostel: 0.83,
 	library: 0.82,
-	bus: 0.62,
+	bus: 0.59,
 	nani: 0.77,
 	hackathon: 0.57,
 };
