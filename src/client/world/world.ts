@@ -93,6 +93,8 @@ class ShiftWorld implements GameWorld {
 	private oyes: number = T.oyes;
 	private wave: number;
 	private rest = 0;
+	/** The last answer never came, so the next one gets much less time. */
+	private silent = false;
 	/** Seconds in which nobody may bother you, just after The Scroll. */
 	private peace = 0;
 	private shouted = false;
@@ -170,7 +172,7 @@ class ShiftWorld implements GameWorld {
 		if (door.actor && !stamped) {
 			outside.unshift(door.actor.judgedAs);
 			if (door.phase === "stepping") door.matched = matchedWords(rule, door.actor.ping);
-			else this.goTo(door, "waiting");
+			else if (door.phase !== "waiting") this.goTo(door, "waiting");
 		}
 		this.askAbout([...new Set([...outside, ...this.nags])]);
 	}
@@ -332,6 +334,7 @@ class ShiftWorld implements GameWorld {
 			return;
 		}
 		const store = (answers: Map<string, Verdict>): void => {
+			this.silent = false;
 			if (ruleNumber !== this.ruleNumber) return;
 			for (const ping of pings) {
 				const answer = answers.get(ping.id);
@@ -376,7 +379,7 @@ class ShiftWorld implements GameWorld {
 				return;
 			case "waiting":
 				if (this.verdictOn(actor) === undefined) {
-					if (door.t < T.door.patience) return;
+					if (door.t < (this.silent ? T.door.impatience : T.door.patience)) return;
 					this.giveUpWaiting();
 				}
 				this.goTo(door, "reading");
@@ -405,6 +408,7 @@ class ShiftWorld implements GameWorld {
 
 	/** The answer is too late. Everybody still outside is judged by keywords, so nobody waits twice. */
 	private giveUpWaiting(): void {
+		this.silent = true;
 		this.ruleNumber += 1;
 		for (const { judgedAs, state } of this.scene.actors) {
 			if (state !== "queue" && state !== "door") continue;

@@ -364,6 +364,9 @@ h3 {
 	height: 24px;
 	accent-color: var(--black);
 }
+.trait {
+	display: none;
+}
 .panel :focus-visible {
 	outline-color: var(--black);
 	outline-offset: 3px;
@@ -857,6 +860,26 @@ h3 {
 	.person canvas:not(.icon) {
 		width: 54px;
 	}
+	/* Three small bouncers side by side, so that the slate and its button fit on one page. */
+	.picks {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.picks > :is(h3, .trait) {
+		grid-column: 1 / -1;
+	}
+	.pick {
+		flex-direction: column;
+		gap: 2px;
+		text-align: center;
+	}
+	.pick .who > :not(b) {
+		display: none;
+	}
+	.trait {
+		display: block;
+		min-height: 2.3em;
+		line-height: 1.15;
+	}
 	.slate {
 		height: 168px;
 	}
@@ -1041,8 +1064,14 @@ h3 {
 	.missed-cards small {
 		font-size: 16px;
 	}
+	/* At the foot of the card, where it hides neither the app nor the sender. */
+	.missed-cards li {
+		padding-bottom: 20px;
+	}
 	.missed-cards .mark {
-		top: -19px;
+		top: auto;
+		right: -6px;
+		bottom: -14px;
 		font-size: 23px;
 	}
 }

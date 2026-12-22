@@ -60,6 +60,8 @@ export function briefingScreen(shift: Shift, setup: Setup, lastRule?: string): S
 		);
 	};
 	const choose = shift.bouncer === "choose";
+	/** On a phone the three faces have no room for this, so it is said once below them. */
+	const trait = h("p", { class: "trait" }, BOUNCERS[setup.bouncer].weakness);
 	const door = choose
 		? BOUNCER_IDS.map((id) => {
 				const radio = h("input", {
@@ -69,6 +71,7 @@ export function briefingScreen(shift: Shift, setup: Setup, lastRule?: string): S
 					onchange: () => {
 						play("tap");
 						setup.bouncer = id;
+						trait.textContent = BOUNCERS[id].weakness;
 					},
 				});
 				return h("label", { class: "person pick" }, radio, bouncerFace(id), about(id));
@@ -109,9 +112,10 @@ export function briefingScreen(shift: Shift, setup: Setup, lastRule?: string): S
 				print(
 					h(
 						"div",
-						{ class: "panel" },
+						{ class: choose ? "panel picks" : "panel" },
 						h("h3", {}, choose ? "Pick your bouncer" : "On the door tonight"),
 						...door,
+						choose && trait,
 					),
 					paper(INK.gold, INK.red, INK.red),
 				),

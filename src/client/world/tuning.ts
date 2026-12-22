@@ -11,7 +11,16 @@ export const TUNING = {
 	flow: { max: 2.2, rise: 5, fall: 2, glance: 0.8, glanceFall: 0.2 },
 	verdict: { letIn: 0.5, unsureFrom: 0.35, unsureTo: 0.65 },
 	/** Walk up 0.7, read 1.0, stamp 1.2, kick or door 0.5: 3.4 seconds a head. */
-	door: { read: 1, unsure: 1.1, stamp: 1.2, stampAgain: 0.8, act: 0.5, lands: 0.22, patience: 4 },
+	door: {
+		read: 1,
+		unsure: 1.1,
+		stamp: 1.2,
+		stampAgain: 0.8,
+		act: 0.5,
+		lands: 0.22,
+		patience: 4,
+		impatience: 1,
+	},
 	/** Distances are in the units of the street panel, 760 wide. */
 	street: { floor: 562, spawnX: -70, doorX: 424, exitX: 744, gap: 92, arriveEvery: 2.3 },
 	speed: { queue: 170, stepUp: 132, hurry: 250, goIn: 320, vip: 165 },
@@ -33,7 +42,7 @@ export const TUNING = {
  * or kinder visitors, so each needs its own number to be equally fair. Set with test/play/balance.ts.
  */
 export const WORK_PACE: Record<ShiftId, number> = {
-	hostel: 0.84,
+	hostel: 0.83,
 	library: 0.82,
 	bus: 0.62,
 	nani: 0.77,

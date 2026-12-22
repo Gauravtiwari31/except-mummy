@@ -25,7 +25,9 @@ let run: ShiftRun | null = null;
 const controls = new Controls(
 	stage,
 	() => {
-		const bothering = run?.world.scene.actors.filter(({ state }) => state === "tugging" || state === "intruding") ?? [];
+		const bothering =
+			run?.world.scene.actors.filter(({ state }) => state === "tugging" || state === "intruding") ??
+			[];
 		return bothering.sort((a, b) => b.x - a.x)[0]?.ping.id ?? null;
 	},
 	press,
@@ -75,27 +77,44 @@ const bouncerOf = (shift: ShiftId): BouncerId => {
 
 /** Title, briefing, shift, result, and round again. A linked start skips the first two once. */
 async function game(linked: Start | null): Promise<never> {
-	for (let first = linked; ; ) {
+	for (let first = linked; ;) {
 		let setup = first?.setup ?? (await screens.title());
-		for (let playing = true; playing; ) {
+		for (let playing = true; playing;) {
 			const shift = SHIFTS[setup.shift];
 			// Usually this rule is played as it stands. Asking now wakes the server while the player reads.
-			if (!first && setup.shift === "hostel") void askDoor(setup.bouncer, FIRST_RULE, shift.openers);
-			const start = first ?? { shift, setup, rule: await screens.briefing(shift, setup), seed: newSeed(setup) };
+			if (!first && setup.shift === "hostel")
+				void askDoor(setup.bouncer, FIRST_RULE, shift.openers);
+			const start = first ?? {
+				shift,
+				setup,
+				rule: await screens.briefing(shift, setup),
+				seed: newSeed(setup),
+			};
 			first = null;
 			const choice = await screens.result(await playShift(start));
 			const next = SHIFT_IDS[SHIFT_IDS.indexOf(setup.shift) + 1];
 			if (choice === "home" || (choice === "next" && !next)) playing = false;
-			else if (choice === "next" && next) setup = { ...setup, shift: next, bouncer: bouncerOf(next) };
+			else if (choice === "next" && next)
+				setup = { ...setup, shift: next, bouncer: bouncerOf(next) };
 		}
 	}
 }
 
-/** ?shift=library&wave=2&seed=5&rule=... goes straight there, for tests. */
+/** ?shift=library&wave=2&seed=5&rule=...&mode=allnighter goes straight there, for tests. */
 function linkedStart(): Start | null {
 	const link = new URLSearchParams(location.search);
 	const id = SHIFT_IDS.find((each) => each === link.get("shift"));
-	return id ? startAt(id, Number(link.get("wave")) || 1, Number(link.get("seed")) || 5, link.get("rule")) : null;
+	if (!id) return null;
+	const start = startAt(
+		id,
+		Number(link.get("wave")) || 1,
+		Number(link.get("seed")) || 5,
+		link.get("rule"),
+	);
+	// The all-nighter has no button yet.
+	return link.get("mode") === "allnighter"
+		? { ...start, setup: { ...start.setup, mode: "allnighter" } }
+		: start;
 }
 
 function startAt(id: ShiftId, firstWave = 1, seed = 5, rule: string | null = null): Start {
@@ -119,7 +138,8 @@ function frame(now: number): void {
 }
 
 screens.onButton(press);
-for (const start of ["pointerdown", "keydown"]) addEventListener(start, wakeSound, { capture: true });
+for (const start of ["pointerdown", "keydown"])
+	addEventListener(start, wakeSound, { capture: true });
 addEventListener("blur", () => run?.togglePause(true));
 document.addEventListener("visibilitychange", () => {
 	if (document.hidden) run?.togglePause(true);
@@ -137,7 +157,13 @@ if (import.meta.env.DEV) {
 	Object.assign(window, { game: tools });
 }
 
-const fonts = ["400 40px 'Rozha One'", "500 24px Khand", "600 24px Khand", "700 24px Khand", "700 24px Kalam"];
+const fonts = [
+	"400 40px 'Rozha One'",
+	"500 24px Khand",
+	"600 24px Khand",
+	"700 24px Khand",
+	"700 24px Kalam",
+];
 await Promise.all(fonts.map((font) => document.fonts.load(font)));
 forgetWidths();
 requestAnimationFrame(frame);
