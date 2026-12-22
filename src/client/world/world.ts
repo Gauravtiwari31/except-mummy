@@ -34,6 +34,8 @@ class ShiftWorld implements GameWorld {
 		scrollMinutes: 0,
 		timesTrapped: 0,
 		callsTaken: 0,
+		interruptionMinutes: 0,
+		looksUp: 0,
 	};
 	readonly scene: Scene;
 
@@ -56,6 +58,8 @@ class ShiftWorld implements GameWorld {
 	private work = 0;
 	private flow = 1;
 	private focusing = false;
+	/** Seconds since the player last looked at the work. */
+	private lookingUp = 0;
 	private oyes: number = T.oyes;
 	private wave: number;
 	private rest = 0;
@@ -92,7 +96,7 @@ class ShiftWorld implements GameWorld {
 		const { scene } = this;
 		return {
 			clock: formatClock(this.options.shift.startsAt + scene.elapsed),
-			minutesLeft: Math.ceil(this.exactMinutesLeft()),
+			minutesLeft: this.minutesLeft(),
 			work: Math.min(1, this.work),
 			flow: this.flow,
 			focusing: this.focusing,
@@ -191,12 +195,18 @@ class ShiftWorld implements GameWorld {
 		scene.chai = Math.max(0, scene.chai - dt);
 		const tugged = scene.actors.some(({ state }) => state === "tugging");
 		this.focusing = wantsFocus && !tugged && !scene.call;
+		if (wantsFocus) this.lookingUp = 0;
+		else {
+			if (this.lookingUp === 0) this.log.looksUp = (this.log.looksUp ?? 0) + 1;
+			this.lookingUp += dt;
+		}
 
-		const span = T.flow.max - 1;
-		if (scene.chai > 0) this.flow = T.flow.max;
+		const { max, rise, fall, glance, glanceFall } = T.flow;
+		const fallRate = this.lookingUp < glance ? glanceFall : 1;
+		if (scene.chai > 0) this.flow = max;
 		else if (scene.call || scene.actors.some(isBothering)) this.flow = 1;
-		else if (this.focusing) this.flow = Math.min(T.flow.max, this.flow + (span / T.flow.rise) * dt);
-		else this.flow = Math.max(1, this.flow - (span / T.flow.fall) * dt);
+		else if (this.focusing) this.flow = Math.min(max, this.flow + ((max - 1) / rise) * dt);
+		else this.flow = Math.max(1, this.flow - ((max - 1) / fall) * fallRate * dt);
 
 		if (this.focusing) this.addWork(T.work.perSecond * this.flow * dt);
 	}
@@ -207,7 +217,7 @@ class ShiftWorld implements GameWorld {
 		if (this.work < 1 - 1e-9) return;
 		this.work = 1;
 		this.scene.phase = "over";
-		this.events.push({ type: "finished", minutesLeft: Math.floor(this.exactMinutesLeft()) });
+		this.events.push({ type: "finished", minutesLeft: this.minutesLeft() });
 	}
 
 	private passTime(minutes: number): void {
@@ -222,6 +232,11 @@ class ShiftWorld implements GameWorld {
 
 	private exactMinutesLeft(): number {
 		return Math.max(0, this.scene.minutes - this.scene.elapsed);
+	}
+
+	/** Whole minutes, rounded the same way everywhere. */
+	private minutesLeft(): number {
+		return Math.ceil(this.exactMinutesLeft() - 1e-6);
 	}
 
 	/** A wave ends once nobody is outside and nobody is bothering you. The last one never does. */
@@ -587,7 +602,10 @@ class ShiftWorld implements GameWorld {
 			return;
 		}
 		enter(actor, "intruding");
+		if (this.scene.phase !== "wave") return;
 		this.events.push({ type: "intruder", ping: actor.ping });
+		this.log.interruptionMinutes = (this.log.interruptionMinutes ?? 0) + T.intruder.minutes;
+		this.passTime(T.intruder.minutes);
 	}
 
 	private deliver(actor: Actor): void {

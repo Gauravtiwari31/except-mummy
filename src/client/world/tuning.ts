@@ -4,8 +4,9 @@ export const TUNING = {
 	waves: 3,
 	oyes: 2,
 	clock: { minutesPerSecond: 0.62 },
-	work: { perSecond: 0.01 },
-	flow: { max: 2.2, rise: 5, fall: 2 },
+	work: { perSecond: 0.0085 },
+	/** A glance costs little. Looking up for longer than that costs a lot. */
+	flow: { max: 2.2, rise: 5, fall: 2, glance: 0.8, glanceFall: 0.2 },
 	verdict: { letIn: 0.5, unsureFrom: 0.35, unsureTo: 0.65 },
 	/** Walk up 0.7, read 1.0, stamp 1.2, kick or door 0.5: 3.4 seconds a head. */
 	door: { read: 1, unsure: 0.7, stamp: 1.2, stampAgain: 0.8, act: 0.5, lands: 0.22, patience: 9 },
@@ -14,9 +15,10 @@ export const TUNING = {
 	speed: { queue: 170, stepUp: 132, hurry: 250, goIn: 320, vip: 165 },
 	/** Distances are in the units of the room panel, 520 wide. */
 	room: { floor: 572, enterX: 24, deskX: 132, gap: 40 },
-	intruder: { walk: 2.5, tug: 2.6 },
+	/** Junk that gets inside takes two minutes from you on the spot. */
+	intruder: { walk: 2.5, tug: 2.6, minutes: 2 },
 	vip: { stay: 0.9, chaiSeconds: 8, work: 0.08, minutes: 5 },
-	call: { after: 10, lasts: 3, minutes: 6 },
+	call: { after: 10, lasts: 3, minutes: 9 },
 	scroll: { minutesPerSecond: 2.2, hold: 1.2, dodgeAt: 0.4, dodges: [1, 2, 3], peace: 1.5 },
 	/** Seconds of quiet before the Algorithm steps in. */
 	waveRest: 0.9,
