@@ -1,0 +1,171 @@
+import type { AppKind } from "../../shared/contract.ts";
+import { box, clamp, easeOut, FONT, INK, oval, type Pen, pop, star } from "./ink.ts";
+import { drawPing } from "./ping.ts";
+import { widthOf } from "./text.ts";
+
+export type Panel = "street" | "room";
+
+interface Effect {
+	panel: Panel;
+	age: number;
+	life: number;
+	draw(pen: Pen, age: number): void;
+}
+
+/** Short things that happen and are gone: bursts, dust, numbers, flying disguises. */
+export class Effects {
+	private list: Effect[] = [];
+
+	step(dt: number): void {
+		for (const effect of this.list) effect.age += dt;
+		this.list = this.list.filter((effect) => effect.age < effect.life);
+	}
+
+	draw(pen: Pen, panel: Panel): void {
+		for (const effect of this.list) if (effect.panel === panel && effect.age >= 0) effect.draw(pen, effect.age);
+	}
+
+	clear(): void {
+		this.list = [];
+	}
+
+	private add(panel: Panel, life: number, draw: Effect["draw"], late = 0): void {
+		this.list.push({ panel, life, draw, age: -late });
+	}
+
+	/** A shouted word in a starburst. */
+	shout(panel: Panel, x: number, y: number, word: string, fill: string = INK.gold, size = 46, late = 0): void {
+		const turn = (word.length % 3) * 0.07 - 0.1;
+		const reach = Math.max(widthOf(word, size, 400, FONT.title) * 0.62, size) + size * 0.7;
+		this.add(
+			panel,
+			0.85,
+			(pen, age) => {
+				const grow = pop(age / 0.2, 2.6) * (1 - easeOut((age - 0.66) / 0.19) * 0.96);
+				if (grow <= 0.02) return;
+				pen.at(
+					x,
+					y,
+					() => {
+						const squash = Math.min(1, (size * 2.5) / reach);
+						const pulse = 1 + Math.sin(age * 34) * 0.02;
+						pen.shape(star(0, 0, reach * 1.12 * pulse, reach * 0.84, 13, 0.1, squash), { fill, sharp: true, line: 5, seed: 2, wobble: 2 });
+						if (pen.shadow) return;
+						pen.shape(star(0, 0, reach * 0.92, reach * 0.72, 13, 0.1, squash), { fill: INK.cream, sharp: true, line: 3, seed: 5, wobble: 1.5 });
+						pen.write(word, 0, size * 0.33, { size, font: FONT.title, weight: 400, ink: INK.red, align: "center", outline: 3 });
+						pen.write(word, 0, size * 0.33, { size, font: FONT.title, weight: 400, ink: INK.red, align: "center" });
+					},
+					turn,
+					grow,
+				);
+			},
+			late,
+		);
+	}
+
+	/** Dust where something heavy happened. */
+	dust(panel: Panel, x: number, y: number, count = 7, late = 0): void {
+		this.add(
+			panel,
+			0.5,
+			(pen, age) => {
+				const out = easeOut(age / 0.5);
+				for (let i = 0; i < count; i++) {
+					const a = Math.PI + (i / (count - 1)) * Math.PI;
+					const r = (11 - (i % 3) * 2.5) * (1 - out * 0.85);
+					if (r < 1.5) continue;
+					pen.shape(oval(x + Math.cos(a) * out * 62, y + Math.sin(a) * out * 24 - 4, r, r, 0, 8), { fill: INK.cream, line: 3, seed: i });
+				}
+			},
+			late,
+		);
+	}
+
+	/** Speed lines around a hit. */
+	impact(panel: Panel, x: number, y: number): void {
+		this.add(panel, 0.2, (pen, age) => {
+			const out = age / 0.2;
+			for (let i = 0; i < 9; i++) {
+				const a = (i / 9) * Math.PI * 2 + 0.3;
+				const from = 26 + out * 40;
+				const to = 44 + out * 74;
+				pen.stroke([x + Math.cos(a) * from, y + Math.sin(a) * from, x + Math.cos(a) * to, y + Math.sin(a) * to], 6 * (1 - out) + 1, INK.black, i);
+			}
+		});
+	}
+
+	/** "-2 min" jumping off the clock: what a visitor costs. */
+	minutes(panel: Panel, x: number, y: number, text: string): void {
+		this.add(panel, 1.7, (pen, age) => {
+			const up = easeOut(age / 1.2) * 66;
+			const grow = pop(age / 0.24, 2.4) * (1 - easeOut((age - 1.45) / 0.25) * 0.95);
+			const half = widthOf(text, 44, 400, FONT.title) / 2 + 16;
+			pen.at(
+				x,
+				y + 30 - up + Math.max(0, 0.2 - age) * 120,
+				() => {
+					pen.shape([-half, -26, half + 6, -30, half - 3, 0, half + 7, 24, -half - 4, 27, -half + 6, 2], { fill: INK.red, sharp: true, line: 5, seed: 4 });
+					pen.write(text, 0, 15, { size: 44, font: FONT.title, weight: 400, ink: INK.cream, align: "center" });
+				},
+				-0.07 + Math.sin(age * 30) * 0.05 * Math.exp(-age * 4),
+				Math.max(0.01, grow),
+			);
+		});
+	}
+
+	/** The disguise pops off and flies away. */
+	unmask(panel: Panel, x: number, y: number, look: { kind: AppKind; icon: string; quirk: number }): void {
+		this.add(panel, 0.9, (pen, age) => {
+			pen.at(
+				x - age * 60,
+				y - 40 - Math.sin(clamp(age / 0.9) * Math.PI) * 190,
+				() => {
+					pen.ctx.save();
+					// Only the head: the legs belong to somebody else.
+					pen.ctx.beginPath();
+					pen.ctx.rect(-80, -140, 160, 96);
+					pen.ctx.clip();
+					drawPing(pen, { ...look, walked: 0, moving: false, time: 0, mood: "flying", card: false, count: "" });
+					pen.ctx.restore();
+				},
+				-age * 7,
+				1 - age * 0.4,
+			);
+		});
+		this.add(panel, 0.32, (pen, age) => {
+			const out = easeOut(age / 0.32);
+			pen.shape(star(x, y - 70, 60 + out * 70, 30 + out * 40, 11, age * 3), { fill: INK.gold, sharp: true, line: 5 * (1 - out) + 1, seed: 7, wobble: 3 });
+		});
+	}
+
+	/** The card, torn out of its owner's hand by the kick. */
+	flyingCard(x: number, y: number, fill: string): void {
+		this.add("street", 0.8, (pen, age) => {
+			pen.at(
+				x - age * 420,
+				y - Math.sin(clamp(age / 0.8) * Math.PI) * 90 + age * 60,
+				() => {
+					pen.shape(box(-70, -40, 140, 80), { fill: INK.cream, sharp: true, line: 4, seed: 3 });
+					pen.shape(box(-70, -40, 140, 20), { fill, sharp: true, line: 3.5, seed: 4 });
+					if (!pen.shadow) for (const line of [-6, 8, 22]) pen.stroke([-56, line, line === 22 ? 6 : 52, line], 3.5, INK.black, line + 9);
+				},
+				-age * 9,
+				1.2 - age * 1.2,
+			);
+		});
+	}
+
+	/** Paper scraps for a finished job. */
+	confetti(panel: Panel, width: number): void {
+		const inks = [INK.red, INK.gold, INK.cream, INK.mint];
+		this.add(panel, 3.2, (pen, age) => {
+			for (let i = 0; i < 46; i++) {
+				const seed = (i * 73) % 101;
+				const x = ((seed * 37) % width) + Math.sin(age * 3 + i) * 16;
+				const y = -60 - (seed % 40) * 7 + age * (230 + (seed % 30) * 7);
+				if (y > 640) continue;
+				pen.at(x, y, () => pen.shape(box(-6, -4, 12, 8), { fill: inks[i % 4] ?? INK.red, sharp: true, line: 2, slip: 0 }), age * (3 + (seed % 5)) + i);
+			}
+		});
+	}
+}

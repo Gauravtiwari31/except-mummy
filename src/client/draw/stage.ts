@@ -1,0 +1,669 @@
+import type { BouncerId, Shift, Vip, WorldEvent, WorldView } from "../../shared/contract.ts";
+import { bouncerSays } from "../../shared/content/index.ts";
+import type { Actor, Door, Scene } from "../world/scene.ts";
+import { TUNING } from "../world/tuning.ts";
+import { type BouncerPose, drawPintu, kicking, POSES, STANDING } from "./bouncer.ts";
+import { drawClock, drawDesk, drawFan, drawLamp, drawLaptop } from "./desk.ts";
+import { Effects } from "./effects.ts";
+import { clamp, INK, mix, Pen, softBox } from "./ink.ts";
+import { type Camera, contains, type Layout, layOut, toWorld } from "./layout.ts";
+import { drawBigCard, drawBubble, drawRibbon, drawSlate, drawTag } from "./paper.ts";
+import { drawChai, drawMummy, drawPing, drawUnmasked, KIND_INK } from "./ping.ts";
+import { ROOM, STREET } from "./places.ts";
+import { paintRoom } from "./scenery/room.ts";
+import { paintStreet } from "./scenery/street.ts";
+import { Springs } from "./spring.ts";
+import { drawChair, drawLap, drawYou, YOU, type YouPose } from "./you.ts";
+
+const KICKS = ["DHISHOOM!", "NAHI!", "HATT!", "PHUT!", "CHAL!"];
+const THROWS = ["CHALO!", "BYE!", "SHOO!", "OUT!"];
+
+export interface Hint {
+	text: string;
+	at: "laptop" | "intruder" | "stamp";
+}
+
+export interface Frame {
+	scene: Scene;
+	view: WorldView;
+	task: string;
+	hint: Hint | null;
+	/** Real seconds since the last frame. */
+	dt: number;
+}
+
+export interface Spot {
+	panel: "street" | "room";
+	x: number;
+	y: number;
+	/** The intruder under the finger, if there is one. */
+	intruder: string | null;
+}
+
+/** Draws one shift: the street, the room, and everybody in them. */
+export class Stage {
+	readonly canvas: HTMLCanvasElement;
+	private readonly pen: Pen;
+	private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
+	private readonly effects = new Effects();
+	private bouncer = new Springs<BouncerPose>(STANDING);
+	private you = new Springs<YouPose>(YOU.drifting);
+	private layout: Layout = layOut(1, 1);
+	private sharpness = 1;
+	private scenery: { street: HTMLCanvasElement; room: HTMLCanvasElement } | null = null;
+	private shift: Shift | null = null;
+	private who: BouncerId = "pintu";
+	private scene: Scene | null = null;
+	private time = 0;
+	private focus = 0;
+	private typing = 0;
+	private cardShown = 0;
+	private stampAge = 9;
+	private says = { text: "", age: 9, count: 0 };
+	private hint = { text: "", at: "laptop" as Hint["at"], shown: 0 };
+	private shake = 0;
+	private clockShake = 0;
+	private workBump = 0;
+	private pleased = 0;
+	private flowShown = 0;
+	private ending: "done" | "beaten" | null = null;
+
+	constructor(canvas: HTMLCanvasElement) {
+		const ctx = canvas.getContext("2d", { alpha: false });
+		if (!ctx) throw new Error("This browser can't draw on a canvas.");
+		this.canvas = canvas;
+		this.pen = new Pen(ctx);
+	}
+
+	/** Gets ready for a new shift. */
+	open(shift: Shift, bouncer: BouncerId): void {
+		this.shift = shift;
+		this.who = bouncer;
+		this.scenery = null;
+		this.effects.clear();
+		this.bouncer = new Springs<BouncerPose>(STANDING);
+		this.you = new Springs<YouPose>(YOU.drifting);
+		this.focus = this.cardShown = this.shake = this.pleased = 0;
+		this.says = { text: "", age: 9, count: 0 };
+		this.ending = null;
+	}
+
+	/** Fits the canvas to its own box. Cheap when nothing changed. */
+	private measure(): void {
+		const { canvas } = this;
+		const width = canvas.clientWidth;
+		const height = canvas.clientHeight;
+		const sharpness = Math.min(2, window.devicePixelRatio || 1);
+		if (width === this.layout.width && height === this.layout.height && sharpness === this.sharpness) return;
+		this.sharpness = sharpness;
+		canvas.width = Math.round(width * sharpness);
+		canvas.height = Math.round(height * sharpness);
+		this.layout = layOut(width, height);
+		this.scenery = null;
+	}
+
+	private paint(camera: Camera, draw: (pen: Pen) => void): HTMLCanvasElement {
+		const canvas = document.createElement("canvas");
+		canvas.width = Math.max(1, Math.round(camera.w * this.sharpness));
+		canvas.height = Math.max(1, Math.round(camera.h * this.sharpness));
+		const ctx = canvas.getContext("2d");
+		if (ctx) {
+			const zoom = camera.scale * this.sharpness;
+			ctx.setTransform(zoom, 0, 0, zoom, -camera.left * zoom, -camera.top * zoom);
+			draw(new Pen(ctx));
+		}
+		return canvas;
+	}
+
+	/* ---------- Reacting to what happens ---------- */
+
+	react(event: WorldEvent): void {
+		const { effects } = this;
+		switch (event.type) {
+			case "decided": {
+				const moment = {
+					letIn: event.letIn,
+					unsure: event.unsure,
+					flipped: event.flipped,
+					vip: event.ping.truth === "vip",
+					matched: event.matched,
+				};
+				this.says = { text: bouncerSays(this.who, moment, this.says.count), age: 0, count: this.says.count + 1 };
+				this.stampAge = 0;
+				this.shake = Math.max(this.shake, 3);
+				if (event.flipped) {
+					this.bouncer.nudge("rise", 260);
+					effects.shout("street", 300, 380, "OYE!", INK.gold, 62);
+				}
+				break;
+			}
+			case "intruder": {
+				const { kind, icon } = event.ping;
+				effects.unmask("room", ROOM.door.w - 4, 560, { kind, icon, quirk: 0.5 });
+				this.lose(TUNING.intruder.minutes);
+				break;
+			}
+			case "flicked": {
+				const actor = this.scene?.actors.find(({ ping }) => ping.id === event.ping.id);
+				const [x, y] = actor ? [actor.x, actor.y - 60] : [100, 500];
+				effects.impact("room", x, y);
+				effects.shout("room", clamp(x + 40, 90, 400), y - 90, pick(THROWS, event.ping.id), INK.mint, 38);
+				effects.dust("room", x, 574);
+				this.shake = Math.max(this.shake, 5);
+				break;
+			}
+			case "vip-in":
+				this.pleased = 1.8;
+				this.workBump = 1;
+				effects.shout("room", 300, 236, this.giftWord(event.ping.vip), INK.gold, 34);
+				break;
+			case "call":
+				this.lose(TUNING.call.minutes);
+				effects.shout("room", 128, 268, "TRIN TRIN", INK.gold, 34);
+				this.shake = 6;
+				break;
+			case "escaped":
+				this.lose(event.minutesLost);
+				break;
+			case "finished":
+				this.ending = "done";
+				effects.confetti("room", 520);
+				effects.shout("room", 262, 226, "DONE!", INK.gold, 60);
+				break;
+			case "deadline":
+				this.ending = "beaten";
+				break;
+			default:
+				break;
+		}
+	}
+
+	private giftWord(id: string | undefined): string {
+		const vip = this.shift?.vips.find((each) => each.id === id) ?? this.shift?.vips[0];
+		return vip?.boost === "work" ? "+8% DONE" : vip?.boost === "time" ? "+5 MIN" : "CHAI!";
+	}
+
+	/** Minutes jump off the wall clock. */
+	private lose(minutes: number): void {
+		const { x, y } = ROOM.clock;
+		const top = this.layout.room.top + 84;
+		this.effects.minutes("room", x, Math.max(y, top), `-${minutes} min`);
+		this.clockShake = 1;
+	}
+
+	/** A kick has just landed. */
+	private onKick(actor: Actor): void {
+		const { effects } = this;
+		effects.impact("street", actor.x + 26, actor.y - 62);
+		effects.shout("street", 300, 372, pick(KICKS, actor.ping.id), INK.gold, 50);
+		effects.dust("street", actor.x + 10, actor.y);
+		effects.flyingCard(STREET.card.right - 150, STREET.card.bottom - 80, KIND_INK[actor.ping.kind]);
+		this.shake = 11;
+	}
+
+	/* ---------- One frame ---------- */
+
+	draw(frame: Frame): void {
+		this.measure();
+		const { scene, view, dt } = frame;
+		this.scene = scene;
+		this.time += dt;
+		this.pen.boil = this.still.matches ? 0 : Math.floor(this.time * 6) % 7;
+		this.advance(frame);
+
+		const { layout, sharpness } = this;
+		this.scenery ??= {
+			street: this.paint(layout.street, paintStreet),
+			room: this.paint(layout.room, paintRoom),
+		};
+		const { ctx } = this.pen;
+		ctx.setTransform(sharpness, 0, 0, sharpness, 0, 0);
+		ctx.fillStyle = INK.cream;
+		ctx.fillRect(0, 0, layout.width, layout.height);
+		const jolt = this.still.matches ? 0 : this.shake;
+		const push = (seed: number): number => this.pen.noise(seed, Math.floor(this.time * 40)) * jolt;
+		this.inside(layout.street, this.scenery.street, push(3), push(4), () => this.drawStreet(frame));
+		this.inside(layout.room, this.scenery.room, push(5) * 0.7, push(6) * 0.7, () => this.drawRoom(frame, view));
+		this.drawFrame();
+	}
+
+	/** Runs a drawing inside one panel, in that panel's own units. */
+	private inside(camera: Camera, scenery: HTMLCanvasElement, dx: number, dy: number, draw: () => void): void {
+		const { ctx } = this.pen;
+		const zoom = camera.scale * this.sharpness;
+		ctx.save();
+		ctx.beginPath();
+		ctx.rect(camera.x, camera.y, camera.w, camera.h);
+		ctx.clip();
+		ctx.drawImage(scenery, camera.x + dx, camera.y + dy, camera.w, camera.h);
+		ctx.setTransform(
+			zoom,
+			0,
+			0,
+			zoom,
+			(camera.x + dx) * this.sharpness - camera.left * zoom,
+			(camera.y + dy) * this.sharpness - camera.top * zoom,
+		);
+		draw();
+		ctx.restore();
+	}
+
+	/** The black key lines around the two pictures, like a label on a box. */
+	private drawFrame(): void {
+		const { ctx } = this.pen;
+		const { street, room, stacked } = this.layout;
+		ctx.lineJoin = "miter";
+		ctx.strokeStyle = INK.black;
+		ctx.lineWidth = 5;
+		const right = room.x + room.w;
+		const bottom = room.y + room.h;
+		ctx.strokeRect(street.x, street.y, right - street.x, bottom - street.y);
+		ctx.beginPath();
+		if (stacked) {
+			ctx.moveTo(room.x, room.y);
+			ctx.lineTo(right, room.y);
+		} else {
+			ctx.moveTo(room.x, room.y);
+			ctx.lineTo(room.x, bottom);
+		}
+		ctx.lineWidth = 8;
+		ctx.stroke();
+	}
+
+	/** Moves everything that eases, swings or fades. */
+	private advance({ scene, view, hint, dt }: Frame): void {
+		const { door } = scene;
+		const towards = (value: number, target: number, rate: number): number => mix(value, target, 1 - Math.exp(-rate * dt));
+		this.effects.step(dt);
+		this.focus = towards(this.focus, view.focusing ? 1 : 0, view.focusing ? 9 : 13);
+		this.typing = towards(this.typing, view.focusing ? 1 : 0, 14);
+		this.flowShown = towards(this.flowShown, view.flow, 8);
+		this.shake = Math.max(0, this.shake - dt * 34);
+		this.clockShake = Math.max(0, this.clockShake - dt * 1.6);
+		this.workBump = Math.max(0, this.workBump - dt * 2.2);
+		this.pleased = Math.max(0, this.pleased - dt);
+		this.stampAge += dt;
+		this.says.age += dt;
+
+		const { actor } = door;
+		const near = actor !== null && actor.state === "door" && actor.x > STREET_DOOR - TUNING.street.gap;
+		this.cardShown = near ? Math.min(1, this.cardShown + dt / 0.26) : Math.max(0, this.cardShown - dt / 0.12);
+
+		if (door.phase === "acting" && actor?.state === "kicked" && actor.t < dt * 1.5 + 1 / 60) this.onKick(actor);
+		const fast = door.phase === "acting" && door.letIn === false;
+		this.bouncer.step(this.bouncerPose(door, scene), dt, fast ? 2600 : 210, fast ? 74 : 17);
+		this.you.step(this.yourPose(scene, view), dt, 190, 17);
+
+		if (hint && hint.text !== this.hint.text && this.hint.shown > 0) this.hint.shown = Math.max(0, this.hint.shown - dt * 8);
+		else if (hint) this.hint = { ...hint, shown: Math.min(1, this.hint.shown + dt * 3.4) };
+		else this.hint.shown = Math.max(0, this.hint.shown - dt * 5);
+	}
+
+	private bouncerPose(door: Door, scene: Scene): BouncerPose {
+		const { phase, t } = door;
+		if (phase === "acting" && door.letIn === false) return kicking(t, TUNING.door.lands);
+		if (scene.sinceShout < 0.32) return POSES.startled;
+		switch (phase) {
+			case "stepping":
+				return door.actor && door.actor.x > STREET_DOOR - 260 ? POSES.beckoning : POSES.standing;
+			case "reading": {
+				// The finger runs along the message, twice, because some words are long.
+				const along = Math.abs(((t * 1.7) % 2) - 1);
+				const { right, bottom } = STREET.card;
+				return {
+					...POSES.reading,
+					frontX: right - 30 - along * 150 - STREET.bouncer.x,
+					frontY: bottom - 24 - STREET.bouncer.y + along * 5,
+					lookX: -0.8 - along,
+				};
+			}
+			case "waiting":
+			case "unsure":
+				return { ...POSES.puzzled, backX: POSES.puzzled.backX + Math.sin(this.time * 19) * 7 };
+			case "stamped":
+			case "acting":
+				return door.letIn ? POSES.welcoming : POSES.refusing;
+			default:
+				return this.says.age < 2.2 && this.says.text ? POSES.proud : POSES.standing;
+		}
+	}
+
+	private yourPose(scene: Scene, view: WorldView): YouPose {
+		if (this.ending) return YOU[this.ending];
+		if (scene.call) return YOU.onThePhone;
+		if (scene.actors.some(({ state }) => state === "tugging")) {
+			const pull = Math.sin(this.time * 13);
+			return { ...YOU.alarmed, lean: YOU.alarmed.lean - 0.08 + pull * 0.09 };
+		}
+		if (this.pleased > 0) return YOU.pleased;
+		if (view.focusing) return { ...YOU.working, headY: YOU.working.headY + Math.sin(this.time * 6) * 1.5 };
+		return scene.actors.some(({ state }) => state === "intruding") ? YOU.alarmed : YOU.drifting;
+	}
+
+	/* ---------- The street ---------- */
+
+	private drawStreet({ scene, view }: Frame): void {
+		const { pen, focus } = this;
+		const { ctx } = pen;
+		if (focus < 0.99) this.streetPeople(scene, view);
+		if (focus <= 0.01) return;
+		// The street sinks into ink. Shapes stay, faces and words don't.
+		ctx.globalAlpha = focus * 0.95;
+		ctx.fillStyle = "#121A29";
+		ctx.fillRect(-STREET.spare, -STREET.spare, STREET.width + STREET.spare, STREET.height + STREET.spare);
+		ctx.globalAlpha = focus;
+		ctx.fillStyle = pen.dots(INK.indigo, 9, 0.3);
+		ctx.fillRect(-STREET.spare, STREET.pavement, STREET.width + STREET.spare, 200);
+		pen.shadow = true;
+		const { x, y, w, h } = STREET.door;
+		ctx.fillStyle = pen.dots(INK.gold, 7, 0.36);
+		ctx.fillRect(x, y, w, h);
+		this.streetPeople(scene, view);
+		pen.shadow = false;
+		ctx.globalAlpha = 1;
+	}
+
+	private streetPeople(scene: Scene, view: WorldView): void {
+		const { pen, time } = this;
+		const { door } = scene;
+		const street = scene.actors.filter((actor) => actor.place === "street").sort((a, b) => a.y - b.y);
+		const behind = (actor: Actor): boolean => actor.state === "queue" || actor.state === "door";
+		const judged = door.actor?.state === "door" ? door.actor : null;
+		const marked = door.phase === "stepping" ? 0 : door.phase === "reading" ? door.t / 0.7 : 1;
+
+		drawSlate(pen, view.rule, judged?.ping ?? null, judged ? marked : 0, 1);
+		for (const actor of street) if (behind(actor)) this.visitor(actor, door);
+		pen.at(STREET.bouncer.x, STREET.bouncer.y, () => drawPintu(pen, this.bouncer.now, time));
+		if (judged) {
+			const stamped = door.phase === "stamped" || door.phase === "acting";
+			drawBigCard(pen, {
+				ping: judged.ping,
+				matched: door.matched,
+				shown: this.cardShown,
+				marked,
+				stamp: stamped ? door.letIn : null,
+				stampAge: this.stampAge,
+				boost: this.layout.boost,
+				hand: [judged.x + 40, judged.y - 92],
+			});
+			this.pointingHand(door);
+		}
+		for (const actor of street) if (!behind(actor)) this.visitor(actor, door);
+		this.effects.draw(pen, "street");
+		if (door.phase === "waiting" || door.phase === "unsure") this.questionMarks();
+		const { text, age } = this.says;
+		drawBubble(pen, {
+			text,
+			x: STREET.bubble.x,
+			bottom: STREET.bubble.y,
+			toX: STREET.bouncer.x - 20,
+			toY: STREET.bouncer.y - 262,
+			width: 236,
+			size: 25,
+			shown: clamp(age / 0.16) * clamp((2.1 - age) / 0.12),
+		});
+		this.ribbon("stamp", 370, 104);
+	}
+
+	/** His hand goes over the card, not behind it. */
+	private pointingHand(door: Door): void {
+		if (door.phase !== "reading" || this.pen.shadow) return;
+		const { pen } = this;
+		const { now } = this.bouncer;
+		pen.at(STREET.bouncer.x + now.x + now.frontX, STREET.bouncer.y - now.rise + now.frontY, () => {
+			pen.limb([-2, -4, -17, -17], 9, INK.skin, 3.5, 2);
+			pen.shape([-10, -10, 8, -14, 16, 2, 8, 15, -9, 12, -14, 2], { fill: INK.skin, seed: 4 });
+			for (const y of [-2, 5]) pen.stroke([-11, y, -3, y + 1], 2.4);
+		});
+	}
+
+	private questionMarks(): void {
+		const { pen, time } = this;
+		if (pen.shadow) return;
+		for (const [x, late, size] of [
+			[566, 0, 34],
+			[640, 0.5, 44],
+		] as const) {
+			const y = 286 - Math.abs(Math.sin(time * 3.4 + late * 3)) * 13;
+			pen.write("?", x, y, { size, weight: 400, font: '"Rozha One", serif', ink: INK.gold, align: "center", outline: 7 });
+		}
+	}
+
+	private visitor(actor: Actor, door: Door): void {
+		const { pen, time } = this;
+		if (actor.delay > 0 && actor.state === "queue") return;
+		const { ping, state, quirk, walked, moving } = actor;
+		const judged = door.actor === actor && state === "door";
+		const flying = state === "kicked";
+		const nervous = judged && (door.phase === "reading" || door.phase === "unsure" || door.phase === "waiting");
+		const cringe = judged && door.letIn === false && door.phase === "acting" ? 0.88 : 1;
+		pen.at(
+			actor.x,
+			flying ? actor.y - 56 : actor.y,
+			() =>
+				pen.at(0, flying ? 56 : 0, () =>
+					drawPing(pen, {
+						kind: ping.kind,
+						icon: ping.icon,
+						quirk,
+						walked,
+						moving,
+						time,
+						mood: flying ? "flying" : nervous ? "nervous" : "calm",
+						card: state === "queue" || (judged && this.cardShown < 0.5),
+						count: countOn(actor),
+					}),
+				),
+			actor.angle,
+			flying ? 1 + 0.25 * Math.exp(-actor.t * 9) : 2 - cringe,
+			flying ? 1 - 0.25 * Math.exp(-actor.t * 9) : cringe,
+		);
+	}
+
+	/* ---------- The room ---------- */
+
+	private drawRoom({ scene, task, view }: Frame, { flow }: WorldView): void {
+		const { pen, time, focus } = this;
+		const { ctx } = pen;
+		const { room } = this.layout;
+		const heat = clamp((this.flowShown - 1) / (TUNING.flow.max - 1));
+
+		// Without focus the room is dim. With it, rays grow out of the work.
+		if (focus > 0.01) {
+			const { x, y, w, h } = ROOM.screen;
+			ctx.globalAlpha = focus;
+			pen.rays(x + w / 2 - 40, y + h / 2 + 10, 240 + heat * 520, 18, time * 0.12, pen.dots(INK.gold, 8, 0.24 + heat * 0.3), 60);
+			ctx.globalAlpha = 1;
+		}
+		drawFan(pen, time);
+		const shift = this.shift;
+		drawClock(pen, shift?.startsAt ?? 0, scene.elapsed, scene.minutes, scene.clockStopped, Math.sin(time * 40) * 0.12 * this.clockShake);
+		if (focus < 0.99) {
+			ctx.globalAlpha = (1 - focus) * 0.34;
+			ctx.fillStyle = INK.indigo;
+			ctx.fillRect(room.left, room.top, room.w / room.scale, room.h / room.scale);
+			ctx.globalAlpha = 1;
+		}
+
+		drawChair(pen);
+		drawLap(pen);
+		drawDesk(pen);
+		drawLaptop(pen, { task, work: view.work, focus, flow, time, bump: this.workBump });
+		if (scene.chai > 0) drawChai(pen, 280, 428, time, 1.1);
+		drawLamp(pen, focus);
+		drawYou(pen, this.you.now, time, this.typing, scene.call !== null);
+		if (heat > 0.06) this.flowBurst(flow, heat);
+
+		const people = scene.actors.filter((actor) => actor.place === "room").sort((a, b) => a.y - b.y);
+		for (const actor of people) this.guest(actor);
+		const pulling = people.find((actor) => actor.state === "tugging");
+		if (pulling) this.phoneInYourFace(pulling.t / TUNING.intruder.tug);
+		for (const actor of people) this.guestWords(actor);
+		this.effects.draw(pen, "room");
+		if (scene.call) this.phoneCall(scene.call.vip, scene.call.t);
+		this.ribbon("laptop", ROOM.ribbon.x, Math.max(ROOM.ribbon.y, room.top + 34));
+		const intruder = people.find((actor) => actor.state === "intruding" || actor.state === "tugging");
+		this.ribbon("intruder", 170, 432, intruder !== undefined);
+	}
+
+	private flowBurst(flow: number, heat: number): void {
+		const { pen, time } = this;
+		const { x, y, w } = ROOM.screen;
+		const size = 0.72 + heat * 0.38 + Math.sin(time * 9) * 0.025 * heat;
+		pen.at(
+			x + w - 6,
+			y - 14,
+			() => {
+				const points: number[] = [];
+				for (let i = 0; i < 20; i++) {
+					const a = (i / 20) * Math.PI * 2 + time * 0.4;
+					const reach = i % 2 ? 29 : 39;
+					points.push(Math.cos(a) * reach, Math.sin(a) * reach);
+				}
+				pen.shape(points, { fill: heat > 0.9 ? INK.red : INK.gold, sharp: true, line: 4, seed: 3 });
+				pen.write(`x${flow.toFixed(1)}`, 0, 9, { size: 27, weight: 700, align: "center", ink: heat > 0.9 ? INK.cream : INK.black });
+			},
+			0.08,
+			size,
+		);
+	}
+
+	private guest(actor: Actor): void {
+		const { pen, time } = this;
+		const { ping, state, quirk, walked, moving } = actor;
+		const figure = { kind: ping.kind, quirk, walked, moving, time };
+		if (state === "visiting" || state === "leaving") {
+			const away = state === "leaving" && moving;
+			pen.at(actor.x, actor.y, () => drawMummy(pen, { time, walked, moving, carries: state === "visiting" }), 0, away ? -1 : 1, 1);
+			return;
+		}
+		const flying = state === "flicked";
+		const grown = clamp(actor.t / 0.18);
+		const size = state === "intruding" ? 0.6 + 0.4 * grown : 1;
+		pen.at(
+			actor.x,
+			flying ? actor.y - 50 : actor.y,
+			() =>
+				pen.at(0, flying ? 50 : 0, () =>
+					drawUnmasked(pen, {
+						...figure,
+						mood: flying ? "flying" : "sneaky",
+						icon: ping.revealIcon,
+						tug: state === "tugging" ? clamp(actor.t / TUNING.intruder.tug, 0.01) : 0,
+						sleeve: [ROOM.sleeve.x - actor.x, ROOM.sleeve.y - actor.y],
+					}),
+				),
+			actor.angle,
+			size,
+		);
+	}
+
+	private guestWords(actor: Actor): void {
+		const { pen, layout } = this;
+		const { ping, state, t } = actor;
+		const limits = [layout.room.left, layout.room.left + layout.room.w / layout.room.scale] as const;
+		if (state === "intruding") {
+			drawTag(pen, ping.reveal, actor.x + 40, actor.y - 132, clamp(t / 0.2) * clamp((2.4 - t) / 0.12), INK.cream, limits);
+		}
+		if (state === "leaving") {
+			drawBubble(pen, {
+				text: ping.text,
+				x: 168,
+				bottom: 356,
+				toX: actor.x + 8,
+				toY: actor.y - 172,
+				width: 280,
+				size: 24,
+				lines: 3,
+				shown: clamp(t / 0.16) * clamp((1.7 - t) / 0.12),
+			});
+		}
+	}
+
+	/** The longer it tugs, the bigger the phone in front of your nose. */
+	private phoneInYourFace(amount: number): void {
+		const { pen, time } = this;
+		const grow = 0.55 + amount * 1.35;
+		pen.at(
+			mix(150, 214, amount),
+			mix(392, 344, amount),
+			() => {
+				pen.shape(softBox(-25, -42, 50, 84, 8), { fill: INK.black, line: 3, seed: 2 });
+				pen.shape(softBox(-20, -35, 40, 68, 3), { fill: INK.red, line: 0, seed: 3 });
+				const spiral: number[] = [];
+				for (let i = 0; i < 15; i++) {
+					const a = i * 0.78 - time * 9;
+					spiral.push(Math.cos(a) * i * 1.25, Math.sin(a) * i * 1.7);
+				}
+				pen.stroke(spiral, 4.5, INK.cream, 4);
+			},
+			Math.sin(time * 16) * 0.1 * (0.4 + amount),
+			grow,
+		);
+	}
+
+	private phoneCall({ name, callLine }: Vip, t: number): void {
+		const { lasts } = TUNING.call;
+		const { room } = this.layout;
+		drawBubble(this.pen, {
+			text: callLine,
+			name: `${name} is calling`,
+			x: 262,
+			bottom: Math.max(272, room.top + 128),
+			toX: 236,
+			toY: 312,
+			width: 380,
+			size: 26,
+			lines: 3,
+			shown: clamp(t / 0.18) * clamp((lasts - t) / 0.14),
+		});
+	}
+
+	private ribbon(at: Hint["at"], x: number, y: number, visible = true): void {
+		if (this.hint.at !== at || !visible) return;
+		drawRibbon(this.pen, this.hint.text, x, y, this.hint.shown, this.time, this.layout.boost);
+	}
+
+	/* ---------- Where a finger is ---------- */
+
+	locate(clientX: number, clientY: number): Spot {
+		const box = this.canvas.getBoundingClientRect();
+		const [x, y] = [clientX - box.left, clientY - box.top];
+		const { street, room } = this.layout;
+		if (contains(street, x, y)) {
+			const [sx, sy] = toWorld(street, x, y);
+			return { panel: "street", x: sx, y: sy, intruder: null };
+		}
+		const [rx, ry] = toWorld(room, x, y);
+		return { panel: "room", x: rx, y: ry, intruder: this.intruderAt(rx, ry, 22 / room.scale) };
+	}
+
+	/** Generous, because thumbs are. */
+	private intruderAt(x: number, y: number, extra: number): string | null {
+		let best: string | null = null;
+		let least = Number.POSITIVE_INFINITY;
+		for (const { state, ping, x: ax, y: ay } of this.scene?.actors ?? []) {
+			if (state !== "intruding" && state !== "tugging") continue;
+			const [dx, dy] = [x - ax, y - (ay - 58)];
+			if (Math.abs(dx) > 46 + extra || Math.abs(dy) > 74 + extra) continue;
+			const far = Math.hypot(dx, dy);
+			if (far < least) [best, least] = [ping.id, far];
+		}
+		return best;
+	}
+}
+
+const STREET_DOOR = TUNING.street.doorX;
+
+/** A stable choice, so that a replay shouts the same words. */
+function pick(words: readonly string[], id: string): string {
+	let sum = 0;
+	for (const letter of id) sum = (sum * 31 + (letter.codePointAt(0) ?? 0)) % 9973;
+	return words[sum % words.length] ?? "";
+}
+
+/** The red number on an app. Groups are proud of theirs. */
+function countOn({ ping, quirk }: Actor): string {
+	const members = /\((\d+)\)/.exec(ping.from)?.[1];
+	return members ?? String(1 + Math.floor(quirk * 9));
+}
