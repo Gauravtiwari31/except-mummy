@@ -219,6 +219,8 @@ export interface Look {
 	intruders: ({ id: string; state: string } & Spot)[];
 	door: { phase: string; id: string; vip: boolean; letIn: boolean | null } | null;
 	log: { trapped: number; calls: number; letIn: number; keptOut: number } | null;
+	/** Somebody you turned away is on the phone. */
+	calling: boolean;
 	trap: ({ hold: number; dodgesLeft: number; mustRelease: boolean } & Spot) | null;
 	events: number;
 	/** Changes whenever something a player could notice changes. */
@@ -315,6 +317,7 @@ export const look = (page: Page): Promise<Look> =>
 			time: performance.now() / 1000,
 			view,
 			log,
+			calling: Boolean(scene?.call),
 			intruders,
 			door,
 			trap,
