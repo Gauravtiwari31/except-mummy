@@ -3,9 +3,12 @@ import type { Keeper } from "./keeper.ts";
 
 export { Keeper } from "./keeper.ts";
 
+/** Today's numbers, remembered for ten seconds so that health checks don't keep waking the keeper. */
+let lastLook: { at: number; today: ReturnType<AppKit["today"]> } | undefined;
+
 /** Connects the app to Cloudflare. */
 function makeKit(env: Env, ctx: ExecutionContext): AppKit {
-	const keepers = (ctx.exports as unknown as { Keeper?: DurableObjectNamespace<Keeper> }).Keeper;
+	const keepers = (ctx.exports as { Keeper?: DurableObjectNamespace<Keeper> }).Keeper;
 	// One keeper for the whole world, close to where most players are.
 	const keeper = () => {
 		if (!keepers) throw new Error("the keeper is not set up");
@@ -20,8 +23,13 @@ function makeKit(env: Env, ctx: ExecutionContext): AppKit {
 			pauseGemini: async () => keeper().pauseGemini(),
 			save: async (key, body) => keeper().save(key, body),
 		},
-		today: async () => keeper().today(),
-		geminiKey: (env as { GEMINI_API_KEY?: string }).GEMINI_API_KEY?.trim() ?? "",
+		today: () => {
+			if (!lastLook || Date.now() - lastLook.at > 10_000) {
+				lastLook = { at: Date.now(), today: Promise.resolve().then(() => keeper().today()) };
+			}
+			return lastLook.today;
+		},
+		geminiKey: env.GEMINI_API_KEY?.trim() ?? "",
 		fetch: (input, init) => fetch(input, init),
 		inLimit: async (address) => (await env.LIMITER.limit({ key: address })).success,
 		later: (work) => ctx.waitUntil(work),

@@ -112,12 +112,11 @@ export class Ledger {
 	}
 
 	/** Today's numbers, for the health check. */
-	today(): { neurons: number; gemini: number; saved: number } {
+	today(): { neurons: number; gemini: number } {
 		const now = this.#now();
 		return {
 			neurons: Math.round(this.#spent("neurons", utcDay.format(now))),
 			gemini: this.#spent("gemini", pacificDay.format(now)),
-			saved: Number(this.#sql("SELECT count(*) AS n FROM answers")[0].n),
 		};
 	}
 

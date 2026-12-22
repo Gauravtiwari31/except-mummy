@@ -155,11 +155,11 @@ describe("saved answers", () => {
 	});
 
 	it("are thrown out after 14 days", () => {
-		const { ledger, clock } = setUp("2026-12-22T10:00:00Z");
+		const { ledger, clock, sql } = setUp("2026-12-22T10:00:00Z");
 		ledger.save("door", "[1]");
 		clock.now += hours(24 * 14);
 		expect(ledger.open(request({ key: "door" })).saved).toBeNull();
-		expect(ledger.today().saved).toBe(0);
+		expect(sql("SELECT * FROM answers")).toHaveLength(0);
 	});
 });
 

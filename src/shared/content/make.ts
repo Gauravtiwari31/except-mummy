@@ -1,4 +1,4 @@
-import type { Ping } from "../contract.ts";
+import type { Ping, PingFace } from "../contract.ts";
 import { APPS, type AppName } from "./apps.ts";
 
 type Card = [app: AppName, from: string, text: string];
@@ -32,3 +32,7 @@ export const bait = (id: string, trick: string, card: Card, behind: Behind): Pin
 	truth: "bait",
 	trick,
 });
+
+/** A ping in a few words, for telling the Algorithm what got in: "StreamBuddy: MUMMY'S CURSE". */
+export const describePing = ({ app, from, text }: PingFace): string =>
+	`${app}: ${from === app ? text : from}`;

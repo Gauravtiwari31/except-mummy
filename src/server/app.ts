@@ -39,6 +39,10 @@ const everyoneIn = (ids: string[]): Answer<DoorReply> => ({
 
 async function route(request: Request, kit: AppKit): Promise<Response> {
 	const { pathname, searchParams } = new URL(request.url);
+	const caller = await whoIs(request);
+	if (!(await kit.inLimit(caller.address)))
+		throw new BadRequest("too many requests, wait a minute", 429);
+
 	if (pathname === "/api/health") {
 		if (request.method !== "GET") throw new BadRequest("use GET", 405);
 		const today = await kit.today().catch(() => null);
@@ -47,12 +51,9 @@ async function route(request: Request, kit: AppKit): Promise<Response> {
 	if (pathname !== "/api/door" && pathname !== "/api/wave") throw new BadRequest("not found", 404);
 	if (request.method !== "POST") throw new BadRequest("use POST", 405);
 	// Browsers say where a request comes from. Other websites may not use our AI.
-	if (/^(?:cross-site|same-site)$/.test(request.headers.get("sec-fetch-site") ?? ""))
+	if (/^(?:cross-site|same-site)$/.test(request.headers.get("sec-fetch-site") ?? "")) {
 		throw new BadRequest("not from here", 403);
-
-	const caller = await whoIs(request);
-	if (!(await kit.inLimit(caller.address)))
-		throw new BadRequest("too many requests, wait a minute", 429);
+	}
 
 	const started = Date.now();
 	const body = await readJson(request);

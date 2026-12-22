@@ -1,5 +1,18 @@
-import { countWords, type Ping, type WaveReply, type WaveRequest } from "../shared/contract.ts";
-import { APPS, backupWave, isAppName, SHIFTS, WAVE_SIZE } from "../shared/content/index.ts";
+import {
+	countWords,
+	type Ping,
+	type ShiftId,
+	type WaveReply,
+	type WaveRequest,
+} from "../shared/contract.ts";
+import {
+	APPS,
+	backupWave,
+	describePing,
+	isAppName,
+	SHIFTS,
+	WAVE_SIZE,
+} from "../shared/content/index.ts";
 import { algorithmPrompt } from "./algorithm.ts";
 import type { Job, RunAI } from "./answer.ts";
 import { isUnfit, normalRule, oneEmoji, quoteFrom, tidy } from "./clean.ts";
@@ -109,12 +122,21 @@ function complete(reply: Omit<WaveReply, "source">, request: WaveRequest): WaveR
 	return { source: "ai", ...reply, pings: [...reply.pings, ...extra].slice(0, WAVE_SIZE) };
 }
 
+/** Did we write this line? Anything else in a request could have been typed by anybody. */
+function isOurs(line: string, shift: ShiftId): boolean {
+	const { openers, laterVips, backupBait } = SHIFTS[shift];
+	return [...openers, ...laterVips.flat(), ...backupBait.flat()].some(
+		(ping) => describePing(ping) === line,
+	);
+}
+
 export function waveJob(request: WaveRequest): Job<WaveReply> {
-	const { shift, wave, bouncer, rule, lastRule, task, tempt } = request;
+	const { shift, wave, bouncer, rule, lastRule, task, tempt, gotIn, blocked, habits } = request;
 	const prompt = algorithmPrompt(request);
 	return {
 		name: "wave",
-		// What got in and what didn't is left out, or no two questions would ever be the same.
+		// Our own lines among what got in are left out, or no two questions would ever be the same.
+		// Everything else counts: invented text may only come back to the person who sent it.
 		question: [
 			shift,
 			wave,
@@ -123,6 +145,7 @@ export function waveJob(request: WaveRequest): Job<WaveReply> {
 			normalRule(lastRule ?? ""),
 			normalRule(task),
 			normalRule(tempt),
+			...[...gotIn, ...blocked, ...(habits ?? [])].filter((line) => !isOurs(line, shift)),
 		],
 		versions: 3,
 		neurons: ESTIMATE.writing + ESTIMATE.checking,
