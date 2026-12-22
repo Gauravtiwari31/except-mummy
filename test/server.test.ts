@@ -213,6 +213,18 @@ describe("the order of helpers", () => {
 		expect(kit.keeper.pauseGemini).toHaveBeenCalledOnce();
 	});
 
+	it("tries more rules on the same visitors in one question, and refuses a fourth rule", async () => {
+		const { post, kit } = setUp();
+		const others = ["Only Mummy in person", "No shows"];
+		const { body } = await post<DoorReply>("/api/door", { ...door, others });
+		expect(kit.ai).toHaveBeenCalledOnce();
+		expect(body.verdicts).toHaveLength(pings.length * 3);
+		expect(body.verdicts.map(({ id }) => id)).toContain("h1-mummy#2");
+		expect((await post("/api/door", { ...door, others: [...others, "One more"] })).status).toBe(
+			400,
+		);
+	});
+
 	it("never calls Gemini when the keeper says no", async () => {
 		const { post, kit } = setUp({ permit: { cloudflare: false }, key: "k-123" });
 		kit.keeper.takeGemini.mockResolvedValue(false);

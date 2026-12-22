@@ -101,10 +101,14 @@ export function readDoor(body: Record<string, unknown>): DoorRequest {
 	if (pings.length === 0) throw new BadRequest("nobody is at the door");
 	if (new Set(pings.map(({ id }) => id)).size < pings.length)
 		throw new BadRequest("two pings have the same id");
+	const others = list(body.others ?? [], "others", LIMITS.otherRules, (rule) =>
+		text(rule, "other rule", LIMITS.ruleChars),
+	);
 	return {
 		bouncer: oneOf<BouncerId>(body.bouncer, "bouncer", BOUNCER_IDS),
 		rule: text(body.rule, "rule", LIMITS.ruleChars),
 		pings,
+		...(others.length > 0 && { others }),
 	};
 }
 

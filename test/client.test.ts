@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { adviceFor } from "../src/client/ui/advice.ts";
-import type { Ping, ShiftLog, ShiftResult, WaveRequest } from "../src/shared/contract.ts";
+import { adviceFor, ideasFor } from "../src/client/ui/advice.ts";
+import {
+	countWords,
+	type Ping,
+	type ShiftLog,
+	type ShiftResult,
+	type WaveRequest,
+} from "../src/shared/contract.ts";
 import { backupWave, SHIFTS } from "../src/shared/content/index.ts";
 import { judgeShift } from "../src/shared/score.ts";
 
@@ -184,15 +190,71 @@ describe("the hint after a lost evening", () => {
 	const [mummy] = hostel.openers.filter((ping) => ping.truth === "vip") as [Ping];
 	const [junk] = hostel.openers.filter((ping) => ping.truth === "junk") as [Ping];
 	const fake = { ...junk, from: "Mummy Returns", text: "In cinemas now" };
-	const empty = { letIn: [], keptOut: [], missedVips: [], scrollMinutes: 0, timesTrapped: 0, callsTaken: 0 };
-	const hint = (rule: string, log: Partial<ShiftLog>) => adviceFor({ rule, shift: hostel, log: { ...empty, ...log } });
+	const empty = {
+		letIn: [],
+		keptOut: [],
+		missedVips: [],
+		scrollMinutes: 0,
+		timesTrapped: 0,
+		callsTaken: 0,
+	};
+	const setup = { mode: "week", shift: "hostel", bouncer: "pintu", task: "", tempt: "" } as const;
+	const film: Ping = { ...fake, kind: "video", truth: "bait" };
+	const noAI = () => Promise.resolve(null);
+	const hint = (
+		rule: string,
+		log: Partial<ShiftLog>,
+		ask: Parameters<typeof adviceFor>[1] = noAI,
+	) => adviceFor({ rule, shift: hostel, setup, log: { ...empty, ...log } }, ask);
 
-	it("names whatever cost the most", () => {
-		expect(hint("", {})).toContain("no rule");
-		expect(hint("Block everyone", { missedVips: [mummy], callsTaken: 1 })).toContain("Mummy may always come in");
-		expect(hint("Only Mummy", { letIn: [mummy, fake], interruptionMinutes: 2 })).toContain('on the word "Mummy"');
-		expect(hint("Only Mummy", { letIn: [fake], missedVips: [mummy], callsTaken: 1, scrollMinutes: 14 })).toContain("Mummy Returns");
-		expect(hint("No sellers", { letIn: [junk], interruptionMinutes: 2 })).toContain(junk.reveal);
-		expect(hint("Only Mummy", { looksUp: 1 })).toContain("looked up 1 time.");
+	it("names the change that would have helped, by keywords when there is no AI", async () => {
+		expect(await hint("Only Mummy", { letIn: [mummy, film] })).toContain('Add "No shows."');
+		expect(await hint("Block everyone", { missedVips: [mummy] })).toContain("Mummy");
+		expect(await hint("", { letIn: [junk] })).toContain("no rule");
+		expect(await hint("Only Mummy", { looksUp: 1 })).toContain("looked up 1 time.");
+	});
+
+	it("picks the change the bouncer himself does best with, and asks only once", async () => {
+		const asked: string[][] = [];
+		const text = await hint("Only Mummy", { letIn: [mummy, film] }, (_, rules, pings) => {
+			asked.push(rules);
+			const best = rules.length - 1;
+			return Promise.resolve(
+				rules.map((_rule, r) =>
+					pings.map(({ from }) => (r === best && from !== "Mummy" ? 0.1 : 0.9)),
+				),
+			);
+		});
+		expect(asked).toHaveLength(1);
+		const [rules] = asked as [string[]];
+		expect(rules.length).toBeGreaterThan(1);
+		expect(text).toContain("Pintu just tried it");
+		expect(text).toContain((rules.at(-1) as string).replace("Only Mummy. ", ""));
+	});
+
+	it("never suggests what the rule already says, and always fits the slate", () => {
+		for (const shift of Object.values(SHIFTS)) {
+			const junkIn = [...shift.openers, ...shift.backupBait.flat()].filter(
+				({ truth }) => truth !== "vip",
+			);
+			const missedVips = shift.openers.filter(({ truth }) => truth === "vip");
+			for (const rule of [
+				"",
+				"Only Mummy. No shows, shops or games.",
+				"Block everyone except Papa",
+				"Always let Mummy in, no food",
+			]) {
+				for (const idea of ideasFor({
+					rule,
+					shift,
+					setup,
+					log: { ...empty, letIn: junkIn, missedVips },
+				})) {
+					expect(countWords(idea)).toBeLessThanOrEqual(shift.wordLimit);
+					for (const word of ["shows", "shops", "games", "food"])
+						expect(idea.split(word).length, idea).toBeLessThanOrEqual(2);
+				}
+			}
+		}
 	});
 });

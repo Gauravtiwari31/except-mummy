@@ -68,6 +68,34 @@ export async function askDoor(
 	}
 }
 
+/** Tries up to three rules on the same visitors at once. Null when no AI answers. */
+export async function tryRules(
+	bouncer: BouncerId,
+	rules: string[],
+	pings: PingFace[],
+): Promise<number[][] | null> {
+	const faces = pings.map(({ id, app, icon, kind, from, text }) => ({
+		id,
+		app,
+		icon,
+		kind,
+		from,
+		text,
+	}));
+	try {
+		const [rule, ...others] = rules;
+		const reply = (await ask("door", { bouncer, rule, others, pings: faces })) as DoorReply;
+		const known = new Map(reply.verdicts.map(({ id, p }) => [id, p]));
+		const chances = rules.map((_, r) =>
+			faces.map(({ id }) => known.get(r === 0 ? id : `${id}#${r}`)),
+		);
+		if (reply.source === "backup" || !chances.flat().every(isChance)) return null;
+		return chances as number[][];
+	} catch {
+		return null;
+	}
+}
+
 const isPing = (ping: Ping): boolean =>
 	[
 		ping.id,

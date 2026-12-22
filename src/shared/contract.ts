@@ -87,6 +87,8 @@ export interface DoorRequest {
 	bouncer: BouncerId;
 	rule: string;
 	pings: PingFace[];
+	/** Up to two more rules to try on the same visitors, for the hint after a lost evening. */
+	others?: string[];
 }
 export interface Verdict {
 	id: string;
@@ -97,6 +99,7 @@ export interface Verdict {
 }
 export interface DoorReply {
 	source: Source;
+	/** For the rules in `others` the ids end in #1 and #2. */
 	verdicts: Verdict[];
 }
 
@@ -132,6 +135,7 @@ export const LIMITS = {
 	taskChars: 60,
 	temptChars: 40,
 	pingsPerRequest: 12,
+	otherRules: 2,
 } as const;
 
 export const countWords = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
@@ -150,7 +154,15 @@ export interface WorldOptions {
 
 export type WorldEvent =
 	| { type: "at-door"; ping: Ping }
-	| { type: "decided"; ping: Ping; letIn: boolean; p: number; unsure: boolean; matched: string[]; flipped: boolean }
+	| {
+			type: "decided";
+			ping: Ping;
+			letIn: boolean;
+			p: number;
+			unsure: boolean;
+			matched: string[];
+			flipped: boolean;
+	  }
 	| { type: "vip-in"; ping: Ping }
 	| { type: "vip-missed"; ping: Ping }
 	| { type: "call"; vip: Vip }
@@ -264,7 +276,13 @@ export interface Screens {
 	/** The slate, opened during a shift. Resolves with the new rule, or the old one if cancelled. */
 	slate(rule: string, wordLimit: number): Promise<string>;
 	/** Between waves: the Algorithm speaks, circles a word, and the player may edit. */
-	algorithm(reply: Promise<WaveReply>, rule: string, wordLimit: number, log: ShiftLog, unseen?: Decision[]): Promise<string>;
+	algorithm(
+		reply: Promise<WaveReply>,
+		rule: string,
+		wordLimit: number,
+		log: ShiftLog,
+		unseen?: Decision[],
+	): Promise<string>;
 	/** Updates the status bar. Called every frame, so it must be cheap. */
 	status(view: WorldView): void;
 	/** A short line that appears and fades, e.g. "The AI is asleep. Pintu is reading keywords." */

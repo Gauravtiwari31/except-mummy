@@ -4,6 +4,7 @@ import { STAR_REASONS, starsFor } from "../../shared/score.ts";
 import { INK, star } from "../draw/ink.ts";
 import { play } from "../sound.ts";
 import { remember } from "../store.ts";
+import { tryRules } from "../api.ts";
 import { adviceFor } from "./advice.ts";
 import type { Screen } from "./briefing.ts";
 import { copy, h } from "./dom.ts";
@@ -117,7 +118,11 @@ function thinking({ log, setup, usedBackup }: ShiftResult): HTMLElement | false 
 						h("b", {}, ping.from),
 						h("small", {}, ping.truth === "vip" ? "the real one" : `really ${ping.reveal}`),
 					),
-					h("span", { class: "sure" }, guess ? "guess" : `${Math.round(Math.max(p, 1 - p) * 100)}%`),
+					h(
+						"span",
+						{ class: "sure" },
+						guess ? "guess" : `${Math.round(Math.max(p, 1 - p) * 100)}%`,
+					),
 					h("span", { class: "stamp" }, letIn ? "IN" : "OUT", flipped && " (Oye!)"),
 				),
 			),
@@ -166,6 +171,12 @@ export function resultScreen(result: ShiftResult): Screen<Choice> {
 		rule ? `My rule: "${rule}"` : "I had no rule at all.",
 		location.origin,
 	].join("\n");
+	const hint = h(
+		"p",
+		{ class: "advice", role: "status" },
+		`${BOUNCERS[setup.bouncer].name} is reading your rule again...`,
+	);
+	if (!won) void adviceFor(result, tryRules).then((text) => hint.replaceChildren(text));
 	const main = button(forward === "next" ? "One more shift" : "Try again", leave(forward), true);
 
 	const element = h(
@@ -208,7 +219,7 @@ export function resultScreen(result: ShiftResult): Screen<Choice> {
 					button("Copy result", copyAs(share, "Copied. Send it to someone who should be working.")),
 				),
 				told,
-				!won && h("p", { class: "advice" }, adviceFor(result)),
+				!won && hint,
 				h(
 					"div",
 					{ class: "buttons" },
