@@ -1,4 +1,4 @@
-import { box, clamp, INK, oval, type Pen, softBox } from "../ink.ts";
+import { box, INK, oval, type Pen, softBox } from "../ink.ts";
 import { ROOM, STREET } from "../places.ts";
 import { type Moment, type Place, roomDoor, roomFloor, streetDoor } from "./place.ts";
 
@@ -139,8 +139,8 @@ function partition(pen: Pen): void {
 	const { house: left, width, pavement, spare } = STREET;
 	pen.shape(box(left, -spare, width - left + 20, pavement + 6 + spare), { fill: INK.red, sharp: true, seed: 14 });
 	pen.area(pen.dots(INK.black, 7, 0.3), left + 2, -spare, 16, pavement + spare);
-	pen.shape(box(left + 6, -62, 190, 46), { fill: INK.gold, sharp: true, seed: 4 });
-	pen.write("HORN OK PLEASE", left + 101, -29, { size: 28, weight: 700, align: "center", max: 174 });
+	pen.shape(box(left + 6, -38, 190, 42), { fill: INK.gold, sharp: true, seed: 4 });
+	pen.write("HORN OK PLEASE", left + 101, -7, { size: 28, weight: 700, align: "center", max: 174 });
 	// Painted flowers, because it is a bus.
 	for (const [x, y] of [
 		[592, 246],
@@ -189,15 +189,6 @@ function tray(pen: Pen): void {
 
 function readingLight(pen: Pen, on: number): void {
 	const { x, y } = ROOM.lamp;
-	if (on > 0.4 && !pen.shadow) {
-		pen.ctx.beginPath();
-		pen.ctx.moveTo(x - 44, y - 160);
-		pen.ctx.lineTo(x - 12, y - 150);
-		pen.ctx.lineTo(x - 10, y - 4);
-		pen.ctx.lineTo(x - 150, y - 4);
-		pen.ctx.fillStyle = pen.dots(INK.gold, 7, 0.34 * clamp(on));
-		pen.ctx.fill();
-	}
 	pen.limb([x + 20, y - 150, x + 18, y - 196, x - 6, y - 200, x - 18, y - 180], 5, INK.gold, 3.5, 3);
 	pen.shape([x - 50, y - 158, x - 34, y - 184, x - 12, y - 184, x - 6, y - 150], { fill: INK.teal, sharp: true, seed: 5 });
 	pen.shape(oval(x - 28, y - 153, 21, 7, 0.16), { fill: on > 0.4 ? INK.gold : INK.cream, line: 3.5, seed: 6 });

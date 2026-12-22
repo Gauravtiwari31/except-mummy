@@ -68,8 +68,8 @@ function flags(pen: Pen, from: number, to: number, y: number): void {
 
 /** The clock everybody is pretending not to look at. */
 function banner(pen: Pen): void {
-	pen.shape([146, -66, 556, -72, 552, 26, 540, 20, 520, 30, 500, 22, 160, 28, 150, 20], { fill: INK.red, sharp: true, shade: INK.black, depth: 8, seed: 6 });
-	pen.write("HACKATHON", 352, 10, { size: 74, font: FONT.title, weight: 400, ink: INK.cream, align: "center", max: 370, outline: 7 });
+	pen.shape([150, -34, 552, -38, 548, 26, 536, 20, 516, 29, 496, 21, 166, 27, 154, 20], { fill: INK.red, sharp: true, shade: INK.black, depth: 8, seed: 6 });
+	pen.write("HACKATHON", 350, 13, { size: 54, font: FONT.title, weight: 400, ink: INK.cream, align: "center", max: 370, outline: 6 });
 	flags(pen, -300, 130, -10);
 	const { x, y, w, h } = PANEL;
 	for (const side of [x + 22, x + w - 22]) pen.limb([side, 20, side, y], 4, INK.mint, 3);
@@ -224,9 +224,9 @@ function entrance(pen: Pen): void {
 	pen.shape(box(left, -spare, width - left + 20, pavement + 6 + spare), { fill: INK.teal, sharp: true, seed: 14 });
 	pen.area(pen.dots(INK.black, 7, 0.3), left + 2, -spare, 16, pavement + spare);
 	pen.area(pen.dots(INK.mint, 9, 0.14), left + 18, -spare, width - left, pavement + spare);
-	pen.shape(box(left + 6, -64, 190, 50), { fill: INK.cream, sharp: true, seed: 4 });
-	pen.write("TEAM", left + 101, -44, { size: 18, weight: 700, ink: INK.red, align: "center" });
-	pen.write("untitled folder 2", left + 101, -23, { size: 23, weight: 700, align: "center", max: 172 });
+	pen.shape(box(left + 6, -38, 190, 44), { fill: INK.cream, sharp: true, seed: 4 });
+	pen.write("TEAM", left + 101, -21, { size: 16, weight: 700, ink: INK.red, align: "center" });
+	pen.write("untitled folder 2", left + 101, -2, { size: 22, weight: 700, align: "center", max: 172 });
 	for (const [emoji, x, y, size] of [
 		["🐞", 584, 236, 40],
 		["☕", 662, 244, 38],

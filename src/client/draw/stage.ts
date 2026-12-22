@@ -8,8 +8,9 @@ import { Effects } from "./effects.ts";
 import { clamp, INK, mix, Pen, softBox } from "./ink.ts";
 import { type Camera, contains, type Layout, layOut, toWorld } from "./layout.ts";
 import { drawBigCard, drawBubble, drawPauseCard, drawRibbon, drawSlate, drawTag } from "./paper.ts";
-import { drawChai, drawMummy, drawPing, drawUnmasked, KIND_INK } from "./ping.ts";
+import { drawChai, drawPing, drawUnmasked, KIND_INK } from "./ping.ts";
 import { ROOM, STREET } from "./places.ts";
+import { drawGuest } from "./guests.ts";
 import { PLACES } from "./scenery/index.ts";
 import type { Place } from "./scenery/place.ts";
 import { Springs } from "./spring.ts";
@@ -27,7 +28,7 @@ function paintDark(pen: Pen, place: Place): void {
 	pen.shadow = pen.outline = true;
 	pen.rim = "#4A6C78";
 	place.outside(pen);
-	pen.ctx.globalAlpha = 0.42;
+	pen.ctx.globalAlpha = 0.26;
 	pen.ctx.fillStyle = "#121A29";
 	pen.ctx.fillRect(-STREET.spare, -STREET.spare, STREET.width + STREET.spare, STREET.height + STREET.spare);
 	pen.ctx.globalAlpha = 1;
@@ -704,7 +705,7 @@ export class Stage {
 		const figure = { kind: ping.kind, quirk, walked, moving, time };
 		if (state === "visiting" || state === "leaving") {
 			const away = state === "leaving" && moving;
-			pen.at(actor.x, actor.y, () => drawMummy(pen, { time, walked, moving, carries: state === "visiting" }), 0, away ? -1.2 : 1.2, 1.2);
+			pen.at(actor.x, actor.y, () => drawGuest(pen, this.shift?.id ?? "hostel", ping.vip, { time, walked, moving, carries: state === "visiting" }), 0, away ? -1.2 : 1.2, 1.2);
 			return;
 		}
 		const flying = state === "flicked";

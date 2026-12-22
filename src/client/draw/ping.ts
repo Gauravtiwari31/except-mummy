@@ -365,7 +365,10 @@ function drawEgyptian(pen: Pen, figure: Figure & { tug: number }, gait: Gait, le
 /* ---------- Mummy ---------- */
 
 /** The real one: sari, bun with flowers, and a glass of chai she will not take back. */
-export function drawMummy(pen: Pen, { time, walked, moving, carries }: { time: number; walked: number; moving: boolean; carries: boolean }): void {
+export function drawMummy(
+	pen: Pen,
+	{ time, walked, moving, carries, brings }: { time: number; walked: number; moving: boolean; carries: boolean; brings?: ((pen: Pen) => void) | undefined },
+): void {
 	const step = moving ? Math.sin((walked / 40) * Math.PI * 2) : 0;
 	const rise = Math.abs(step) * 4;
 	drawShade(pen, 36);
@@ -389,7 +392,8 @@ export function drawMummy(pen: Pen, { time, walked, moving, carries }: { time: n
 			pen.limb([19, -104, 34, -90 + lift, 46, -92 + lift], 9, INK.skin, 3.5, 4);
 			pen.stroke([38, -96 + lift, 39, -84 + lift], 4, INK.gold);
 			pen.shape(oval(48, -92 + lift, 6.5, 6.5, 0, 8), { fill: INK.skin, line: 3 });
-			if (carries) drawChai(pen, 52, -98, time);
+			if (carries && brings) pen.at(52, -98, () => brings(pen));
+			else if (carries) drawChai(pen, 52, -98, time);
 			pen.limb([-19, -104, -32, -88, -25 - step * 3, -72], 9, INK.skin, 3.5, 7);
 			pen.shape(oval(-25 - step * 3, -70, 6.5, 6.5, 0, 8), { fill: INK.skin, line: 3 });
 		},

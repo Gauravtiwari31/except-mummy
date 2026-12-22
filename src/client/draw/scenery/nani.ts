@@ -207,7 +207,7 @@ function house(pen: Pen): void {
 	const { house: left, width, pavement, spare } = STREET;
 	pen.shape(box(left, -spare, width - left + 20, pavement + 6 + spare), { fill: INK.teal, sharp: true, seed: 14 });
 	pen.area(pen.dots(INK.black, 7, 0.3), left + 2, -spare, 16, pavement + spare);
-	garland(pen, left + 8, 770, -58);
+	garland(pen, left + 8, 770, -34);
 	// Two hands of rice paste beside the door, for luck.
 	for (const [x, y] of [
 		[592, 246],

@@ -133,8 +133,8 @@ function entrance(pen: Pen): void {
 		pen.shape(box(left + 20, y, 84, h), { sharp: true, line: 2.8, lineInk: INK.teal, seed: h & 31 });
 	}
 	pen.shape(box(left - 4, pavement - 18, width - left + 30, 24), { fill: INK.skin, sharp: true, seed: 3 });
-	pen.shape(box(left + 6, -62, 190, 46), { fill: INK.gold, sharp: true, seed: 4 });
-	pen.write("READING ROOM", left + 101, -29, { size: 30, weight: 700, align: "center", max: 174 });
+	pen.shape(box(left + 6, -38, 190, 42), { fill: INK.gold, sharp: true, seed: 4 });
+	pen.write("READING ROOM", left + 101, -7, { size: 30, weight: 700, align: "center", max: 174 });
 	streetDoor(pen, INK.skin, INK.gold, INK.cream);
 	pen.shape(box(698, 270, 60, 30), { fill: INK.cream, sharp: true, line: 3.5, seed: 5 });
 	pen.write("SHH!", 728, 293, { size: 25, font: FONT.title, weight: 400, ink: INK.red, align: "center" });
