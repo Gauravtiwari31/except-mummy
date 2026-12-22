@@ -27,53 +27,53 @@ const hours = (n: number) => minutes(n * 60);
 describe("Gemini", () => {
 	it("allows 8 calls in any minute", () => {
 		const { ledger, clock } = setUp("2026-12-22T10:00:00Z");
-		const first = Array.from({ length: 10 }, () => ledger.takeGemini());
+		const first = Array.from({ length: 10 }, () => ledger.takeGemini("hostel"));
 		expect(first.filter(Boolean)).toHaveLength(8);
 		clock.now += 59_000;
-		expect(ledger.takeGemini()).toBe(false);
+		expect(ledger.takeGemini("hostel")).toBe(false);
 		clock.now += 1000;
-		expect(ledger.takeGemini()).toBe(true);
+		expect(ledger.takeGemini("hostel")).toBe(true);
 	});
 
 	it("doesn't let 16 through around the turn of a minute", () => {
 		const { ledger, clock } = setUp("2026-12-22T10:00:58Z");
-		for (let i = 0; i < 8; i++) ledger.takeGemini();
+		for (let i = 0; i < 8; i++) ledger.takeGemini("hostel");
 		clock.now += 4000;
-		expect(ledger.takeGemini()).toBe(false);
+		expect(ledger.takeGemini("hostel")).toBe(false);
 	});
 
 	it("allows 200 a day and starts again at midnight in California", () => {
 		const { ledger, clock } = setUp("2026-12-22T09:00:00Z");
 		let calls = 0;
 		for (let i = 0; i < 230; i++) {
-			if (ledger.takeGemini()) calls++;
+			if (ledger.takeGemini(`home ${i % 4}`)) calls++;
 			clock.now += minutes(0.2);
 		}
 		expect(calls).toBe(200);
 		// A new UTC day has begun, but California is still on the 22nd.
 		clock.now = Date.parse("2026-12-23T07:59:00Z");
-		expect(ledger.takeGemini()).toBe(false);
+		expect(ledger.takeGemini("hostel")).toBe(false);
 		clock.now = Date.parse("2026-12-23T08:00:00Z");
-		expect(ledger.takeGemini()).toBe(true);
+		expect(ledger.takeGemini("hostel")).toBe(true);
 	});
 
 	it("rests for 60 seconds after Google says no", () => {
 		const { ledger, clock } = setUp("2026-12-22T10:00:00Z");
 		ledger.pauseGemini();
-		expect(ledger.takeGemini()).toBe(false);
+		expect(ledger.takeGemini("hostel")).toBe(false);
 		clock.now += 59_999;
-		expect(ledger.takeGemini()).toBe(false);
+		expect(ledger.takeGemini("hostel")).toBe(false);
 		clock.now += 1;
-		expect(ledger.takeGemini()).toBe(true);
+		expect(ledger.takeGemini("hostel")).toBe(true);
 	});
 
 	it("follows the config", () => {
 		const { ledger } = setUp("2026-12-22T10:00:00Z", { geminiPerMinute: 2 });
-		expect([ledger.takeGemini(), ledger.takeGemini(), ledger.takeGemini()]).toEqual([
-			true,
-			true,
-			false,
-		]);
+		expect([
+			ledger.takeGemini("hostel"),
+			ledger.takeGemini("hostel"),
+			ledger.takeGemini("hostel"),
+		]).toEqual([true, true, false]);
 	});
 });
 
@@ -82,6 +82,8 @@ describe("the Cloudflare allowance", () => {
 		const { ledger, clock } = setUp("2026-12-22T10:00:00Z", {
 			playerPerDay: 1e6,
 			addressPerDay: 1e6,
+			playerNeurons: 1e6,
+			addressNeurons: 1e6,
 		});
 		let open = 0;
 		for (let i = 0; i < 400; i++) if (ledger.open(request({ neurons: 26 })).cloudflare) open++;
@@ -120,6 +122,29 @@ describe("each player", () => {
 		expect(allowed).toBe(600);
 	});
 
+	it("can't use up everybody's day: one address stops at its share of the AI", () => {
+		const { ledger } = setUp("2026-12-22T10:00:00Z");
+		const wave = (player: string, address: string) =>
+			ledger.open(request({ player, address, neurons: 27 })).cloudflare;
+		let paid = 0;
+		for (let i = 0; i < 300; i++) if (wave(`id ${i}`, "hostel")) paid++;
+		expect(paid).toBe(Math.floor(3000 / 27));
+		expect(wave("somebody", "another hostel")).toBe(true);
+		const calls = Array.from({ length: 5 }, () => ledger.takeGemini("another hostel"));
+		expect(calls.every(Boolean)).toBe(true);
+	});
+
+	it("gets at most 60 of the Gemini calls per address", () => {
+		const { ledger, clock } = setUp("2026-12-22T10:00:00Z");
+		let calls = 0;
+		for (let i = 0; i < 100; i++) {
+			if (ledger.takeGemini("hostel")) calls++;
+			clock.now += minutes(1);
+		}
+		expect(calls).toBe(60);
+		expect(ledger.takeGemini("another hostel")).toBe(true);
+	});
+
 	it("isn't charged for being refused", () => {
 		const { ledger } = setUp("2026-12-22T10:00:00Z", { playerPerDay: 1 });
 		ledger.open(request({ neurons: 10 }));
@@ -131,7 +156,7 @@ describe("each player", () => {
 describe("saved answers", () => {
 	it("are free and cost nobody their allowance", () => {
 		const { ledger } = setUp("2026-12-22T10:00:00Z", { playerPerDay: 0 });
-		ledger.save("door", "[1]");
+		ledger.save("door", 3, "[1]");
 		expect(ledger.open(request({ key: "door" }))).toEqual({
 			saved: "[1]",
 			enough: true,
@@ -145,18 +170,24 @@ describe("saved answers", () => {
 		const { ledger } = setUp("2026-12-22T10:00:00Z");
 		const ask = () => ledger.open(request({ key: "wave", versions: 3 }));
 		expect(ask()).toMatchObject({ saved: null, enough: false, cloudflare: true });
-		ledger.save("wave", "a");
-		ledger.save("wave", "b");
+		ledger.save("wave", 3, "a");
+		ledger.save("wave", 3, "b");
 		expect(ask()).toMatchObject({ saved: expect.stringMatching(/a|b/), enough: false });
-		ledger.save("wave", "c");
+		ledger.save("wave", 3, "c");
 		const seen = new Set(Array.from({ length: 60 }, () => ask().saved));
 		expect([...seen].sort()).toEqual(["a", "b", "c"]);
 		expect(ask().enough).toBe(true);
 	});
 
+	it("never keeps more versions than asked for", () => {
+		const { ledger, sql } = setUp("2026-12-22T10:00:00Z");
+		for (let i = 0; i < 5; i++) ledger.save("wave", 3, `${i}`);
+		expect(sql("SELECT * FROM answers")).toHaveLength(3);
+	});
+
 	it("are thrown out after 14 days", () => {
 		const { ledger, clock, sql } = setUp("2026-12-22T10:00:00Z");
-		ledger.save("door", "[1]");
+		ledger.save("door", 3, "[1]");
 		clock.now += hours(24 * 14);
 		expect(ledger.open(request({ key: "door" })).saved).toBeNull();
 		expect(sql("SELECT * FROM answers")).toHaveLength(0);

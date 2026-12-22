@@ -78,7 +78,7 @@ export function doorJob(request: DoorRequest): Job<DoorReply> {
 		],
 		versions: 1,
 		neurons: estimate,
-		wait: { cloudflare: 2400, gemini: 2200 },
+		wait: { cloudflare: 3400, patience: 1700, gemini: 1800 },
 		async cloudflare({ ai, signal }) {
 			const result = (await ai(DECIDER, decision(request), signal)) as Decisions;
 			return {

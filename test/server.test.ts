@@ -73,9 +73,9 @@ function setUp(
 				return { ...allow, ...change.permit };
 			}),
 			settle: vi.fn(async () => {}),
-			takeGemini: vi.fn(async () => true),
+			takeGemini: vi.fn(async (_address: string) => true),
 			pauseGemini: vi.fn(async () => {}),
-			save: vi.fn(async (_key: string, body: string) => void saves.push(body)),
+			save: vi.fn(async (_key: string, _versions: number, body: string) => void saves.push(body)),
 		},
 		geminiKey: change.key ?? "",
 		fetch: vi.fn(change.google ?? (async () => new Response("", { status: 500 }))),
@@ -185,6 +185,22 @@ describe("the order of helpers", () => {
 		expect(init.body).not.toContain("k-123");
 		expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe("k-123");
 		expect(JSON.stringify(kit.log.mock.calls)).not.toContain("k-123");
+	});
+
+	it("asks Gemini too when Cloudflare is slow, and takes the faster one", async () => {
+		vi.useFakeTimers();
+		const answers = Object.fromEntries(pings.map((_, i) => [`m${i}`, 70]));
+		const { post, kit } = setUp({
+			ai: () => new Promise(() => {}),
+			key: "k-123",
+			google: google(answers),
+		});
+		const waiting = post<DoorReply>("/api/door", door);
+		await vi.advanceTimersByTimeAsync(1600);
+		expect(kit.fetch).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(200);
+		expect((await waiting).body.verdicts[0].p).toBe(0.7);
+		vi.useRealTimers();
 	});
 
 	it("closes Gemini for a while after a 429 and answers from the backup", async () => {

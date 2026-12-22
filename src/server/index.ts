@@ -19,9 +19,9 @@ function makeKit(env: Env, ctx: ExecutionContext): AppKit {
 		keeper: {
 			open: async (question) => keeper().open(question),
 			settle: async (difference) => keeper().settle(difference),
-			takeGemini: async () => keeper().takeGemini(),
+			takeGemini: async (address) => keeper().takeGemini(address),
 			pauseGemini: async () => keeper().pauseGemini(),
-			save: async (key, body) => keeper().save(key, body),
+			save: async (key, versions, body) => keeper().save(key, versions, body),
 		},
 		today: () => {
 			if (!lastLook || Date.now() - lastLook.at > 10_000) {

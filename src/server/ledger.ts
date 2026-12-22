@@ -67,17 +67,24 @@ export class Ledger {
 			return { saved, enough: true, allowed: true, cloudflare: false };
 
 		const day = utcDay.format(this.#now());
-		const { playerPerDay, addressPerDay, neuronsPerDay } = this.#limits;
+		const limits = this.#limits;
+		// Requests and neurons have their own counts, so that nobody can use up everybody's day.
+		const used = (name: string) => this.#spent(name, day);
 		const allowed =
-			this.#spent(`player:${player}`, day) < playerPerDay &&
-			this.#spent(`address:${address}`, day) < addressPerDay;
+			used(`player:${player}`) < limits.playerPerDay &&
+			used(`address:${address}`) < limits.addressPerDay;
 		if (!allowed) return { saved, enough: false, allowed, cloudflare: false };
 
-		if (this.#spent("neurons", day) === 0) this.#tidy(oldest);
+		if (used("neurons") === 0) this.#tidy(oldest);
 		this.#add(`player:${player}`, day, 1);
 		this.#add(`address:${address}`, day, 1);
-		const cloudflare = this.#spent("neurons", day) + neurons <= neuronsPerDay;
-		if (cloudflare) this.#add("neurons", day, neurons);
+		const purses: [name: string, limit: number][] = [
+			["neurons", limits.neuronsPerDay],
+			[`player-neurons:${player}`, limits.playerNeurons],
+			[`address-neurons:${address}`, limits.addressNeurons],
+		];
+		const cloudflare = purses.every(([name, limit]) => used(name) + neurons <= limit);
+		if (cloudflare) for (const [name] of purses) this.#add(name, day, neurons);
 		return { saved, enough: false, allowed, cloudflare };
 	}
 
@@ -86,18 +93,20 @@ export class Ledger {
 		this.#add("neurons", utcDay.format(this.#now()), difference);
 	}
 
-	/** May we call Gemini once, now? A yes is counted at once. */
-	takeGemini(): boolean {
+	/** May we call Gemini once, now, for this address? A yes is counted at once. */
+	takeGemini(address: string): boolean {
 		const now = this.#now();
 		const day = pacificDay.format(now);
 		const pause = this.#sql("SELECT until FROM pauses WHERE name = 'gemini'")[0];
 		if (pause && Number(pause.until) > now) return false;
 		if (this.#spent("gemini", day) >= this.#limits.geminiPerDay) return false;
+		if (this.#spent(`gemini:${address}`, day) >= this.#limits.addressGemini) return false;
 		this.#sql("DELETE FROM gemini_calls WHERE at <= ?", now - 60_000);
 		const [{ calls }] = this.#sql("SELECT count(*) AS calls FROM gemini_calls");
 		if (Number(calls) >= this.#limits.geminiPerMinute) return false;
 		this.#sql("INSERT INTO gemini_calls (at) VALUES (?)", now);
 		this.#add("gemini", day, 1);
+		this.#add(`gemini:${address}`, day, 1);
 		return true;
 	}
 
@@ -107,8 +116,16 @@ export class Ledger {
 		this.#sql("INSERT OR REPLACE INTO pauses (name, until) VALUES ('gemini', ?)", until);
 	}
 
-	save(key: string, body: string): void {
-		this.#sql("INSERT INTO answers (key, body, at) VALUES (?, ?, ?)", key, body, this.#now());
+	/** Keeps an answer, unless somebody else has just filled the last place. */
+	save(key: string, versions: number, body: string): void {
+		this.#sql(
+			"INSERT INTO answers (key, body, at) SELECT ?, ?, ? WHERE (SELECT count(*) FROM answers WHERE key = ?) < ?",
+			key,
+			body,
+			this.#now(),
+			key,
+			versions,
+		);
 	}
 
 	/** Today's numbers, for the health check. */

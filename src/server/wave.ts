@@ -149,7 +149,7 @@ export function waveJob(request: WaveRequest): Job<WaveReply> {
 		],
 		versions: 3,
 		neurons: ESTIMATE.writing + ESTIMATE.checking,
-		wait: { cloudflare: 12_000, gemini: 3500 },
+		wait: { cloudflare: 16_000, patience: 8000, gemini: 8000 },
 		async cloudflare({ ai, signal }) {
 			const { system, turns, schema, temperature } = prompt;
 			const { choices, usage } = (await ai(

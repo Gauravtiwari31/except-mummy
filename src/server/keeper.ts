@@ -21,14 +21,14 @@ export class Keeper extends DurableObject<Env> {
 	settle(difference: number): void {
 		this.#ledger.settle(difference);
 	}
-	takeGemini(): boolean {
-		return this.#ledger.takeGemini();
+	takeGemini(address: string): boolean {
+		return this.#ledger.takeGemini(address);
 	}
 	pauseGemini(): void {
 		this.#ledger.pauseGemini();
 	}
-	save(key: string, body: string): void {
-		this.#ledger.save(key, body);
+	save(key: string, versions: number, body: string): void {
+		this.#ledger.save(key, versions, body);
 	}
 	today(): ReturnType<Ledger["today"]> {
 		return this.#ledger.today();

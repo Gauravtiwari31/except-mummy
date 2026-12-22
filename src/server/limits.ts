@@ -10,6 +10,11 @@ export interface Limits {
 	/** Requests that needed AI, per day. A hostel shares one address, so an address gets more. */
 	playerPerDay: number;
 	addressPerDay: number;
+	/** One person's largest share of the Cloudflare allowance. A whole shift costs about 80. */
+	playerNeurons: number;
+	addressNeurons: number;
+	/** One address's largest share of the Gemini calls. */
+	addressGemini: number;
 	/** How long a saved answer is kept. */
 	savedDays: number;
 }
@@ -21,6 +26,9 @@ const DEFAULTS: Limits = {
 	neuronsPerDay: 9000,
 	playerPerDay: 150,
 	addressPerDay: 600,
+	playerNeurons: 1000,
+	addressNeurons: 3000,
+	addressGemini: 60,
 	savedDays: 14,
 };
 
