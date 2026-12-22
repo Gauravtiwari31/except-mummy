@@ -514,7 +514,8 @@ export class Stage {
 		if (scene.call) this.phoneCall(scene.call.vip, scene.call.t);
 		this.ribbon("laptop", ROOM.ribbon.x, Math.max(ROOM.ribbon.y, room.top + 34));
 		const intruder = people.find((actor) => actor.state === "intruding" || actor.state === "tugging");
-		this.ribbon("intruder", 170, 432, intruder !== undefined);
+		const { left, top, h, scale } = room;
+		this.ribbon("intruder", Math.max(left + 156, (intruder?.x ?? 0) + 60), Math.min(596, top + h / scale - 24), intruder !== undefined);
 	}
 
 	private flowBurst(flow: number, heat: number): void {
@@ -522,8 +523,8 @@ export class Stage {
 		const { x, y, w } = ROOM.screen;
 		const size = 0.72 + heat * 0.38 + Math.sin(time * 9) * 0.025 * heat;
 		pen.at(
-			x + w - 6,
-			y - 14,
+			x + w - 34,
+			y - 20,
 			() => {
 				const points: number[] = [];
 				for (let i = 0; i < 20; i++) {
@@ -545,7 +546,7 @@ export class Stage {
 		const figure = { kind: ping.kind, quirk, walked, moving, time };
 		if (state === "visiting" || state === "leaving") {
 			const away = state === "leaving" && moving;
-			pen.at(actor.x, actor.y, () => drawMummy(pen, { time, walked, moving, carries: state === "visiting" }), 0, away ? -1 : 1, 1);
+			pen.at(actor.x, actor.y, () => drawMummy(pen, { time, walked, moving, carries: state === "visiting" }), 0, away ? -1.2 : 1.2, 1.2);
 			return;
 		}
 		const flying = state === "flicked";
@@ -579,13 +580,13 @@ export class Stage {
 		if (state === "leaving") {
 			drawBubble(pen, {
 				text: ping.text,
-				x: 168,
+				x: limits[0] + 92,
 				bottom: 356,
-				toX: actor.x + 8,
-				toY: actor.y - 172,
-				width: 280,
-				size: 24,
-				lines: 3,
+				toX: actor.x - 4,
+				toY: actor.y - 204,
+				width: 172,
+				size: 23,
+				lines: 4,
 				shown: clamp(t / 0.16) * clamp((1.7 - t) / 0.12),
 			});
 		}

@@ -36,6 +36,7 @@ class ShiftWorld implements GameWorld {
 		callsTaken: 0,
 		interruptionMinutes: 0,
 		looksUp: 0,
+		decisions: [],
 	};
 	readonly scene: Scene;
 
@@ -52,7 +53,10 @@ class ShiftWorld implements GameWorld {
 	private nags: Ping[] = [];
 	private nagged = 0;
 	private events: WorldEvent[] = [];
+	/** People you turned away, and how long until they call. */
 	private missed: { vip: Vip; seconds: number }[] = [];
+	/** Nobody calls twice in one wave. */
+	private readonly called = new Set<Vip>();
 	private pace = 1;
 	private unspent = 0;
 	private work = 0;
@@ -116,6 +120,7 @@ class ShiftWorld implements GameWorld {
 		this.wave += 1;
 		scene.phase = "wave";
 		this.rest = 0;
+		this.called.clear();
 		this.queue = pings.map((ping, index) => this.arrive(ping, index * T.street.arriveEvery));
 		scene.actors.push(...this.queue);
 		this.nags = this.wave >= this.waves ? pings.filter((ping) => ping.truth !== "vip") : [];
@@ -331,7 +336,7 @@ class ShiftWorld implements GameWorld {
 			case "waiting":
 				if (this.verdictOn(actor) === undefined) {
 					if (door.t < T.door.patience) return;
-					this.verdicts.set(actor.judgedAs.id, guess(this.rule, actor.ping));
+					this.giveUpWaiting();
 				}
 				this.goTo(door, "reading");
 				return;
@@ -354,6 +359,15 @@ class ShiftWorld implements GameWorld {
 				return;
 			default:
 				return;
+		}
+	}
+
+	/** The answer is too late. Everybody still outside is judged by keywords, so nobody waits twice. */
+	private giveUpWaiting(): void {
+		this.ruleNumber += 1;
+		for (const { judgedAs, state } of this.scene.actors) {
+			if (state !== "queue" && state !== "door") continue;
+			if (!this.verdicts.has(judgedAs.id)) this.verdicts.set(judgedAs.id, guess(this.rule, judgedAs));
 		}
 	}
 
@@ -413,8 +427,12 @@ class ShiftWorld implements GameWorld {
 	private settle(door: Door, actor: Actor): void {
 		const { ping } = actor;
 		const isReminder = actor.judgedAs !== ping;
+		const letIn = door.letIn === true;
 		this.watching = false;
-		if (door.letIn) {
+		if (!isReminder) {
+			this.log.decisions?.push({ ping, p: this.verdictOn(actor) ?? 0, letIn, flipped: door.flipped });
+		}
+		if (letIn) {
 			if (!isReminder) this.log.letIn.push(ping);
 			enter(actor, "entering");
 			return;
@@ -425,7 +443,9 @@ class ShiftWorld implements GameWorld {
 		this.log.missedVips.push(ping);
 		this.events.push({ type: "vip-missed", ping });
 		const vip = this.vipOf(ping);
-		if (vip && !this.missed.some((each) => each.vip === vip)) this.missed.push({ vip, seconds: T.call.after });
+		if (!vip || this.called.has(vip)) return;
+		this.called.add(vip);
+		this.missed.push({ vip, seconds: T.call.after });
 	}
 
 	private vipOf(ping: Ping): Vip | undefined {

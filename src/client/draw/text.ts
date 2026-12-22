@@ -16,11 +16,15 @@ export function widthOf(text: string, size: number, weight = 600, font: string =
 	return ruler.measureText(text).width;
 }
 
+const segmenter = new Intl.Segmenter();
+/** Letters as people see them: a vowel sign stays with its letter, a family stays together. */
+const lettersOf = (text: string): string[] => Array.from(segmenter.segment(text), ({ segment }) => segment);
+
 /** Breaks a word that is wider than a whole line. */
 function chop(word: string, fits: (text: string) => boolean): string[] {
 	const parts: string[] = [];
 	let part = "";
-	for (const letter of word) {
+	for (const letter of lettersOf(word)) {
 		if (part && !fits(part + letter)) {
 			parts.push(part);
 			part = "";
@@ -69,9 +73,9 @@ export function fit(
 	}
 	if (lines.length > most) {
 		lines = lines.slice(0, most);
-		let last = lines[most - 1] ?? "";
-		while (last && widthOf(`${last}…`, size, weight, font) > width) last = [...last].slice(0, -1).join("").trimEnd();
-		lines[most - 1] = `${last}…`;
+		const last = lettersOf(lines[most - 1] ?? "");
+		while (last.length > 0 && widthOf(`${last.join("")}…`, size, weight, font) > width) last.pop();
+		lines[most - 1] = `${last.join("").trimEnd()}…`;
 	}
 	const block = { lines, size };
 	if (cache.size > 400) cache.clear();

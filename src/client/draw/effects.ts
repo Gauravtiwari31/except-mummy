@@ -25,7 +25,7 @@ export class Effects {
 	/** Bursts go behind the people they are about. Everything else goes on top. */
 	draw(pen: Pen, panel: Panel, behind = false): void {
 		for (const effect of this.list) {
-			if (effect.panel === panel && effect.behind === behind && effect.age >= 0) effect.draw(pen, effect.age);
+			if (effect.panel === panel && effect.behind === behind) effect.draw(pen, effect.age);
 		}
 	}
 
@@ -33,14 +33,14 @@ export class Effects {
 		this.list = [];
 	}
 
-	private add(panel: Panel, life: number, draw: Effect["draw"], late = 0, behind = false): void {
-		this.list.push({ panel, life, draw, behind, age: -late });
+	private add(panel: Panel, life: number, draw: Effect["draw"], behind = false): void {
+		this.list.push({ panel, life, draw, behind, age: 0 });
 	}
 
 	/** A shouted word in a starburst. */
 	shout(panel: Panel, x: number, y: number, word: string, fill: string = INK.gold, size = 46, behind = false): void {
 		const turn = (word.length % 3) * 0.07 - 0.1;
-		const wide = widthOf(word, size, 400, FONT.title) / 2 + size * 0.75;
+		const wide = widthOf(word, size, 400, FONT.title) / 2 + size * 0.5;
 		const squash = Math.max(0.62, Math.min(1, (size * 1.5) / wide));
 		this.add(
 			panel,
@@ -63,13 +63,12 @@ export class Effects {
 					grow,
 				);
 			},
-			0,
 			behind,
 		);
 	}
 
 	/** Dust where something heavy happened. */
-	dust(panel: Panel, x: number, y: number, count = 7, late = 0): void {
+	dust(panel: Panel, x: number, y: number, count = 7): void {
 		this.add(
 			panel,
 			0.5,
@@ -82,7 +81,6 @@ export class Effects {
 					pen.shape(oval(x + Math.cos(a) * out * 62, y + Math.sin(a) * out * 24 - 4, r, r, 0, 8), { fill: INK.cream, line: 3, seed: i });
 				}
 			},
-			late,
 		);
 	}
 

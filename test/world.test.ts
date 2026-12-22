@@ -74,7 +74,7 @@ describe("the door", () => {
 		world.startWave([junk]);
 		until(world, "at-door");
 		const { elapsed } = world.scene;
-		until(world, "decided", idle, 4);
+		until(world, "decided", idle, 3);
 		expect(world.scene.door.phase).toBe("waiting");
 		expect(world.scene.elapsed).toBe(elapsed);
 		answer();
@@ -92,6 +92,29 @@ describe("the door", () => {
 		await settle();
 		const decided = until(broken, "decided").find((event) => event.type === "decided");
 		expect(decided).toMatchObject({ letIn: true });
+	});
+
+	it("makes the player wait only once when the answer never comes", async () => {
+		const world = make({ ask: () => new Promise(() => {}), shift: { ...shift, id: "library" } });
+		world.startWave([junk, { ...junk, id: "second" }, { ...junk, id: "third" }]);
+		let waited = 0;
+		for (let t = 0; t < 20; t += 1 / 60) {
+			world.update(1 / 60, idle);
+			if (world.scene.door.phase === "waiting") waited += 1 / 60;
+		}
+		expect(world.log.keptOut).toHaveLength(3);
+		expect(waited).toBeLessThan(TUNING.door.patience + 0.2);
+	});
+
+	it("remembers every decision for the result screen", async () => {
+		const world = make();
+		world.startWave([junk, mummy]);
+		await settle();
+		until(world, "wave-over");
+		expect(world.log.decisions).toMatchObject([
+			{ ping: junk, letIn: false, flipped: false },
+			{ ping: mummy, letIn: true, flipped: false },
+		]);
 	});
 
 	it("survives nonsense from the server", async () => {
@@ -256,6 +279,14 @@ describe("what the player can do", () => {
 		expect(types(events)).toEqual(expect.arrayContaining(["vip-missed", "call", "wave-over"]));
 		expect(cruel.scene.elapsed).toBeGreaterThan(TUNING.call.minutes);
 		expect(cruel.log.callsTaken).toBe(1);
+	});
+
+	it("gets one call per person per wave, however often they were turned away", async () => {
+		const world = make({ ask: always(0.1), shift: { ...shift, id: "library" } });
+		world.startWave([mummy, { ...mummy, id: "again" }, junk, junk, { ...mummy, id: "third" }]);
+		await settle();
+		const calls = until(world, "wave-over").filter((event) => event.type === "call");
+		expect(calls).toHaveLength(1);
 	});
 
 	it("falls into The Scroll, and has to let go before putting it down", async () => {
