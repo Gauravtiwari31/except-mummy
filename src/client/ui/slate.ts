@@ -147,6 +147,8 @@ export function slateEditor({ rule, wordLimit, go, examples = [], onDone }: Slat
 	});
 	input.addEventListener("scroll", scrollTogether);
 	input.addEventListener("keydown", (event) => {
+		// Space may still be held from working at the desk. That must not fill the rule with blanks.
+		if (event.key === " " && event.repeat) event.preventDefault();
 		if (event.key !== "Enter" || event.isComposing) return;
 		event.preventDefault();
 		submit();

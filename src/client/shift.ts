@@ -348,7 +348,7 @@ export class ShiftRun {
 		controls.set("off");
 		this.askAhead();
 		const { rule } = this.world.view;
-		const { shift, setup } = this.start;
+		const { shift } = this.start;
 		const newest = this.asked[0]?.reply;
 		const inTime = new Promise<WaveReply>((done) => {
 			const timer = setTimeout(() => done(this.spare ?? backupWave(shift.id, wave, rule)), LONGEST_WAIT);
@@ -360,7 +360,6 @@ export class ShiftRun {
 		const next = await screens.algorithm(inTime, rule, shift.wordLimit, this.world.log, this.unseen);
 		this.unseen = [];
 		const reply = await inTime;
-		this.noteSource(reply.source === "backup" && setup.mode !== "daily");
 		this.lastRule = rule;
 		this.asked = [];
 		this.spare = null;

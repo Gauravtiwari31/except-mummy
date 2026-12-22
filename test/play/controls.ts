@@ -189,7 +189,7 @@ const CHECKS: Record<string, { at?: "phone"; wave?: number; job: Check }> = {
 			await leaveTab(page, false);
 			await wait(400);
 			const back = await look(page);
-			expect(back.view?.focusing === false, "still working after coming back, with no key held");
+			expect(back.view?.work === away.view?.work, "still working after coming back, with no key held");
 			expect(
 				await isPaused(page),
 				"coming back drops you straight into the game instead of a paused one",
