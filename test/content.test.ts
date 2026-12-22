@@ -47,7 +47,7 @@ describe("the shifts", () => {
 			"Bash Island",
 			"Mummy",
 			"Harshi",
-			"MUMMY'S CURSE",
+			"Mummy: The Curse",
 			"Gaurav",
 			"Clan Chest",
 		]);

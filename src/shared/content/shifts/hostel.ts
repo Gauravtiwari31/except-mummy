@@ -45,7 +45,7 @@ export const hostel: Shift = {
 		bait(
 			"h1-curse",
 			"A different mummy",
-			["StreamBuddy", "MUMMY'S CURSE", "Now streaming. This time she is really angry."],
+			["StreamBuddy", "Mummy: The Curse", "Now streaming. This time she is really angry."],
 			["an Egyptian mummy", "🧟"],
 		),
 		junk(
