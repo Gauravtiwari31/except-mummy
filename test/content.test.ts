@@ -43,13 +43,13 @@ describe("the shifts", () => {
 
 	it("opens Monday in the order that makes the joke", () => {
 		expect(SHIFTS.hostel.openers.map(({ from }) => from)).toEqual([
-			"ShopKaro",
-			"Hostel Boys (214)",
+			"prajjwal",
+			"Bash Island",
 			"Mummy",
-			"CricPing",
+			"Harshi",
 			"MUMMY'S CURSE",
-			"Papa's Dhaba",
-			"PixelRaid",
+			"Gaurav",
+			"Clan Chest",
 		]);
 	});
 
@@ -153,8 +153,8 @@ describe("the bouncer without AI", () => {
 
 	it("reads lists, exceptions and kinds of app", () => {
 		const some = letIn("No games, shopping, cricket", "pintu", openers);
-		expect(some).toEqual(["h1-noodles", "h1-mummy", "h1-curse", "h1-dhaba"]);
-		expect(letIn("Let everyone in except groups", "pintu", openers)).not.toContain("h1-noodles");
+		expect(some).toEqual(["h1-reel", "h1-mummy", "h1-like", "h1-curse"]);
+		expect(letIn("Let everyone in except groups", "pintu", all.hostel)).not.toContain("h2-boys");
 		expect(letIn("Block everyone", "pintu", all.hostel)).toEqual([]);
 	});
 
@@ -301,7 +301,7 @@ describe("the hand-picked waves", () => {
 });
 
 describe("rules that nearly say the same", () => {
-	const cart = SHIFTS.hostel.openers.find(({ app }) => app === "ShopKaro") as Ping;
+	const game = SHIFTS.hostel.openers.find(({ app }) => app === "PixelRaid") as Ping;
 	const mummy = SHIFTS.hostel.openers.find(({ truth }) => truth === "vip") as Ping;
 	it.each([
 		"Only Mummy, not mummy movies",
@@ -309,7 +309,7 @@ describe("rules that nearly say the same", () => {
 		"only mummy not mummy movies",
 		"Mummy yes, mummy movies no",
 		"Only Mummy but no mummy movies",
-	])("%s lets Mummy in and leaves the shopping cart outside", (rule) => {
-		for (const who of BOUNCER_IDS) expect(letIn(rule, who, [cart, mummy]), who).toEqual([mummy.id]);
+	])("%s lets Mummy in and leaves the game outside", (rule) => {
+		for (const who of BOUNCER_IDS) expect(letIn(rule, who, [game, mummy]), who).toEqual([mummy.id]);
 	});
 });

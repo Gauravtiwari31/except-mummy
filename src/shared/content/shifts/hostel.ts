@@ -22,14 +22,14 @@ export const hostel: Shift = {
 	tip: "Pintu goes by the exact words. So choose them well.",
 	openers: [
 		junk(
-			"h1-cart",
-			["ShopKaro", "ShopKaro", "Your cart misses you. 9 minutes left."],
-			["one sock, still in the cart", "🧦"],
+			"h1-reel",
+			["OneMore", "prajjwal", "prajjwal sent you a reel."],
+			["a goat on a scooter", "🐐"],
 		),
 		junk(
-			"h1-noodles",
-			["ChitChat group", "Hostel Boys (214)", "Rohit: WHO ate my noodles. I wrote my NAME on them"],
-			["214 boys and no noodles", "🍜"],
+			"h1-island",
+			["PixelRaid", "Bash Island", "Play and join Bash Island! Everyone is here."],
+			["an island with nobody on it", "🏝️"],
 		),
 		vip(
 			"h1-mummy",
@@ -38,9 +38,9 @@ export const hostel: Shift = {
 			["Mummy, with chai", "🍵"],
 		),
 		junk(
-			"h1-cricket",
-			["CricPing", "CricPing", "You won't believe how he got out."],
-			["a perfectly normal catch", "🏏"],
+			"h1-like",
+			["OneMore", "Harshi", "Harshi liked your post."],
+			["one heart, from 2023", "❤️"],
 		),
 		bait(
 			"h1-curse",
@@ -48,16 +48,15 @@ export const hostel: Shift = {
 			["StreamBuddy", "MUMMY'S CURSE", "Now streaming. This time she is really angry."],
 			["an Egyptian mummy", "🧟"],
 		),
-		bait(
-			"h1-dhaba",
-			"Papa is a restaurant",
-			["TiffinRush", "Papa's Dhaba", "Two dinners for the price of one. Come hungry, beta."],
-			["a cook. Nobody's papa", "🍛"],
+		junk(
+			"h1-match",
+			["PixelRaid", "Gaurav", "Gaurav requested a 2v2 match."],
+			["a match that is never just one", "🎮"],
 		),
 		junk(
-			"h1-village",
-			["PixelRaid", "PixelRaid", "Your village is on fire. Also, free gems."],
-			["a very small village", "🔥"],
+			"h1-clan",
+			["PixelRaid", "Clan Chest", "Log in to collect the clan rewards."],
+			["eleven coins and an advert", "🪙"],
 		),
 	],
 	laterVips: [

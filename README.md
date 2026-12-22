@@ -4,7 +4,7 @@
 
 ![The title: Pintu the bouncer in front of a queue of notifications, and Mummy with a glass of chai](docs/title.jpg)
 
-I can't finish my work because my phone won't stop. I can't switch it off either, because one of those twenty notifications is always Mummy.
+I can't finish my work because my phone won't stop. Somebody sent a reel, somebody wants a 2v2 match, and my clan has rewards waiting. I can't switch it off either, because one of those twenty notifications is always Mummy.
 
 So here your attention has a door, and the door has a bouncer. You write him **one rule in your own words**, and he follows it exactly as written. Then a second AI reads your rule and writes notifications to slip past it.
 
@@ -60,7 +60,7 @@ Five evenings, Monday to Friday, each with its own place, deadline and people wh
 
 | | Never fixes the rule | Fixes it once | Careful |
 |---|---|---|---|
-| Monday | 34% | 76% | 99% |
+| Monday | 34% | 71% | 99% |
 | Tuesday | 26% | 73% | 90% |
 | Wednesday | 37% | 67% | 100% |
 | Thursday | 24% | 76% | 99% |

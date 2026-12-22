@@ -78,7 +78,7 @@ describe("asking the server", () => {
 		[
 			"half an answer",
 			async () =>
-				Response.json({ source: "ai", verdicts: [{ id: "h1-cart", p: 7 }], taunt: "x", pings: [] }),
+				Response.json({ source: "ai", verdicts: [{ id: "h1-reel", p: 7 }], taunt: "x", pings: [] }),
 		],
 		["no server", async () => Promise.reject(new TypeError("offline"))],
 	])("uses the backup after %s", async (_, fetch) => {

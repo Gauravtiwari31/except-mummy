@@ -91,7 +91,7 @@ const OUTAGES: Record<string, Outage> = {
 				? good(route, job)
 				: say(route, {
 						source: "ai",
-						verdicts: [{ id: "who", p: 9 }, { id: "h1-cart", p: "yes" }, { p: null }],
+						verdicts: [{ id: "who", p: 9 }, { id: "h1-reel", p: "yes" }, { p: null }],
 					}),
 		asleep: false,
 	},
