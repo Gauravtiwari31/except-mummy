@@ -43,9 +43,9 @@ export interface Start {
 type Mode = "playing" | "slate" | "algorithm" | "cost" | "ending";
 
 /** Ask for the next wave when this many of the current one have been judged. */
-const ASK_AFTER = 4;
+const ASK_AFTER = 2;
 /** The longest the Algorithm may think, in milliseconds, before written bait steps in. */
-const LONGEST_WAIT = 4000;
+const LONGEST_WAIT = 6000;
 const CURTAIN_SECONDS = 2.8;
 const IDLE: WorldInput = { focus: false, oye: false, flick: null, puttingDown: false };
 

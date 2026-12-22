@@ -12,14 +12,15 @@ import { saved } from "./store.ts";
 /** Talks to our server. Neither function ever fails: without an answer the browser uses the same backup as the server. */
 
 const WAIT = { door: 4000, wave: 19_000 };
-/** After a failure we don't make the player wait for the next one too. */
+/** After two silent answers in a row we don't make the player wait for the next one too. One can be bad luck. */
 const REST = 20_000;
 
 const mock = (): boolean => new URLSearchParams(location.search).get("mock") === "1";
 let restUntil = 0;
+let silent = 0;
 
 async function ask(path: "door" | "wave", body: unknown): Promise<unknown> {
-	if (mock() || Date.now() < restUntil) throw new Error("not asking");
+	if (mock() || (path === "door" && Date.now() < restUntil)) throw new Error("not asking");
 	try {
 		const response = await fetch(`/api/${path}`, {
 			method: "POST",
@@ -28,10 +29,12 @@ async function ask(path: "door" | "wave", body: unknown): Promise<unknown> {
 			signal: AbortSignal.timeout(WAIT[path]),
 		});
 		if (!response.ok) throw new Error(`the server said ${response.status}`);
-		return await response.json();
+		const reply: unknown = await response.json();
+		if (path === "door") silent = 0;
+		return reply;
 	} catch (error) {
 		// A wave is asked for in the background. Only a silent door should stop us from asking the door.
-		if (path === "door") restUntil = Date.now() + REST;
+		if (path === "door" && ++silent >= 2) restUntil = Date.now() + REST;
 		throw error;
 	}
 }

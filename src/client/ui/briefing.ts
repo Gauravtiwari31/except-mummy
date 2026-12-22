@@ -36,7 +36,7 @@ function examplesFor({ vips, wordLimit }: Shift): string[] {
 }
 
 /** The first slate is already filled in, with the obvious rule. It is a trap. */
-const FIRST_RULE = "Block everyone except Mummy";
+export const FIRST_RULE = "Block everyone except Mummy";
 
 export function briefingScreen(shift: Shift, setup: Setup, lastRule?: string): Screen<string> {
 	const { promise, resolve } = Promise.withResolvers<string>();

@@ -144,7 +144,7 @@ export async function answer<Reply extends { source: Source }>(
 }
 
 /** Raise this when the prompts change, so that old saved answers are no longer used. */
-const EDITION = 2;
+const EDITION = 3;
 
 /** The first result that isn't null, or null when all of them are. */
 function firstGood<T>(tries: Promise<T | null>[]): Promise<T | null> {

@@ -13,6 +13,7 @@ import { Controls } from "./input.ts";
 import { Scroll } from "./scroll/scroll.ts";
 import { type Kit, ShiftRun, type Start } from "./shift.ts";
 import { isMuted, setMuted, wakeSound } from "./sound.ts";
+import { FIRST_RULE } from "./ui/briefing.ts";
 import { createScreens } from "./ui/index.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage") ?? makeStage();
@@ -78,6 +79,8 @@ async function game(linked: Start | null): Promise<never> {
 		let setup = first?.setup ?? (await screens.title());
 		for (let playing = true; playing; ) {
 			const shift = SHIFTS[setup.shift];
+			// Usually this rule is played as it stands. Asking now wakes the server while the player reads.
+			if (!first && setup.shift === "hostel") void askDoor(setup.bouncer, FIRST_RULE, shift.openers);
 			const start = first ?? { shift, setup, rule: await screens.briefing(shift, setup), seed: newSeed(setup) };
 			first = null;
 			const choice = await screens.result(await playShift(start));
@@ -101,7 +104,7 @@ function startAt(id: ShiftId, firstWave = 1, seed = 5, rule: string | null = nul
 	return {
 		shift,
 		setup: { mode: "week", shift: id, bouncer: bouncerOf(id), task: "", tempt: "" },
-		rule: rule ?? (id === "hostel" ? "Block everyone except Mummy" : `Only ${names}`),
+		rule: rule ?? (id === "hostel" ? FIRST_RULE : `Only ${names}`),
 		seed,
 		firstWave,
 	};

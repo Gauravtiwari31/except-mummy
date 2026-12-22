@@ -83,16 +83,15 @@ describe("asking the server", () => {
 		expect(await api.askWave(wave)).toEqual(backupWave("hostel", 2, "Only Mummy"));
 	});
 
-	it("stops asking for a while after one failure, then tries again", async () => {
+	it("forgives one failure, stops asking for a while after two, then tries again", async () => {
 		const fetch = vi.fn(async () => new Response("no", { status: 500 }));
 		vi.stubGlobal("fetch", fetch);
 		const { api } = await browser();
-		await api.askDoor("pintu", "Only Mummy", openers);
-		await api.askDoor("pintu", "Only Mummy", openers);
-		expect(fetch).toHaveBeenCalledTimes(1);
+		for (let i = 0; i < 4; i++) await api.askDoor("pintu", "Only Mummy", openers);
+		expect(fetch).toHaveBeenCalledTimes(2);
 		vi.advanceTimersByTime(21_000);
 		await api.askDoor("pintu", "Only Mummy", openers);
-		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(fetch).toHaveBeenCalledTimes(3);
 	});
 });
 
