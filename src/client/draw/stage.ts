@@ -2,7 +2,7 @@ import type { BouncerId, Shift, Vip, WorldEvent, WorldView } from "../../shared/
 import { bouncerSays } from "../../shared/content/index.ts";
 import type { Actor, Door, Scene } from "../world/scene.ts";
 import { TUNING } from "../world/tuning.ts";
-import { type BouncerPose, drawPintu, kicking, POSES, STANDING } from "./bouncer.ts";
+import { type BouncerPose, drawFigure, kicking, POSES, STANDING } from "./bouncer.ts";
 import { drawClock, drawDesk, drawFan, drawLamp, drawLaptop } from "./desk.ts";
 import { Effects } from "./effects.ts";
 import { clamp, INK, mix, Pen, softBox } from "./ink.ts";
@@ -390,7 +390,7 @@ export class Stage {
 
 		drawSlate(pen, view.rule, judged?.ping ?? null, judged ? marked : 0, 1);
 		for (const actor of street) if (behind(actor)) this.visitor(actor, door);
-		pen.at(STREET.bouncer.x, STREET.bouncer.y, () => drawPintu(pen, this.bouncer.now, time));
+		pen.at(STREET.bouncer.x, STREET.bouncer.y, () => drawFigure(pen, this.who, this.bouncer.now, time));
 		if (judged) {
 			const stamped = door.phase === "stamped" || door.phase === "acting";
 			drawBigCard(pen, {
@@ -520,7 +520,7 @@ export class Stage {
 		for (const actor of people) this.guestWords(actor);
 		this.effects.draw(pen, "room");
 		if (scene.call) this.phoneCall(scene.call.vip, scene.call.t);
-		this.ribbon("laptop", ROOM.ribbon.x, Math.max(ROOM.ribbon.y, room.top + 34));
+		this.ribbon("laptop", ROOM.ribbon.x, ROOM.ribbon.y);
 		const intruder = people.find((actor) => actor.state === "intruding" || actor.state === "tugging");
 		const { left, top, h, scale } = room;
 		this.ribbon("intruder", Math.max(left + 156, (intruder?.x ?? 0) + 60), Math.min(596, top + h / scale - 24), intruder !== undefined);
