@@ -74,8 +74,11 @@ export function keys({ page }: Visit): Hands {
 /** Two thumbs on glass. The first one works, the second one does everything else. */
 export function thumbs({ page, cdp }: Visit): Hands {
 	const down = new Map<1 | 2, Spot>();
-	const send = async (type: "touchStart" | "touchMove"): Promise<void> => {
-		const touchPoints = [...down].map(([id, { x, y }]) => ({
+	const send = async (
+		type: "touchStart" | "touchMove" | "touchEnd",
+		thumbsSent: Iterable<[number, Spot]>,
+	): Promise<void> => {
+		const touchPoints = [...thumbsSent].map(([id, { x, y }]) => ({
 			x,
 			y,
 			id,
@@ -83,17 +86,18 @@ export function thumbs({ page, cdp }: Visit): Hands {
 			radiusY: 12,
 			force: 1,
 		}));
-		await cdp.send("Input.dispatchTouchEvent", {
-			type: touchPoints.length > 0 ? type : "touchEnd",
-			touchPoints,
-		});
+		await cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
 	};
 	const press = async (thumb: 1 | 2, at: Spot): Promise<void> => {
 		down.set(thumb, at);
-		await send("touchStart");
+		await send("touchStart", down);
 	};
+	/** Edge wants to be told which finger leaves the glass. */
 	const lift = async (thumb: 1 | 2): Promise<void> => {
-		if (down.delete(thumb)) await send("touchMove");
+		const at = down.get(thumb);
+		if (!at) return;
+		down.delete(thumb);
+		await send("touchEnd", [[thumb, at]]);
 	};
 	const tap = async (target: Locator): Promise<void> => {
 		await target.scrollIntoViewIfNeeded();
@@ -129,7 +133,7 @@ export function thumbs({ page, cdp }: Visit): Hands {
 			await press(2, who);
 			for (const step of [1, 2, 3]) {
 				down.set(2, { x: who.x - step * 22, y: who.y - step * 10 });
-				await send("touchMove");
+				await send("touchMove", down);
 			}
 			await lift(2);
 		},

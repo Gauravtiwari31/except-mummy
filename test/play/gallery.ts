@@ -126,13 +126,24 @@ async function tour(
 		await visitor.page.context().close();
 	};
 
+	// If neither the title nor a wave can be opened there is nothing to photograph.
+	let alive = false;
 	await album.stop("title", async () => {
 		const visitor = await open(mock(base));
 		await until(visitor.page, "the title", (now) => now.screen === "title");
 		await wait(400);
 		await album.take(visitor.page, "title");
+		alive = true;
 		await close(visitor, "title");
 	});
+
+	await album.stop("jump link", async () => {
+		const visitor = await open(mock(base, { shift: shifts[0] }));
+		await until(visitor.page, "the street", (now) => now.screen === "play");
+		alive = true;
+		await close(visitor, "jump link");
+	});
+	if (!alive) return album.shots;
 
 	for (const shift of shifts) {
 		await album.stop(`${shift} briefing`, async () => {
