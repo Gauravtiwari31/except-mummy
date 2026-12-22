@@ -2,6 +2,8 @@
 // touch the glass, so each finds what the other would never notice.
 
 import type { Locator, Page } from "playwright";
+import { layOut } from "../../src/client/draw/layout.ts";
+import { ROOM } from "../../src/client/draw/places.ts";
 import type { ShiftId } from "../../src/shared/contract.ts";
 import type { Habits } from "./habits.ts";
 import {
@@ -147,16 +149,17 @@ export function thumbs({ page, cdp }: Visit): Hands {
 	};
 }
 
-/** A quiet corner of the room, away from anybody who might be standing there. */
-const workSpot = (page: Page): Promise<Spot> =>
-	page.evaluate(() => {
-		const box = document.querySelector("#stage")?.getBoundingClientRect();
-		if (!box) throw new Error("there is no stage to work on");
-		const tall = box.height > box.width;
-		return tall
-			? { x: box.left + box.width * 0.72, y: box.top + box.height * 0.8 }
-			: { x: box.left + box.width * 0.9, y: box.top + box.height * 0.62 };
-	});
+/** The middle of the laptop, where nobody ever stands. */
+async function workSpot(page: Page): Promise<Spot> {
+	const box = await page.locator("#stage").boundingBox();
+	if (!box) throw new Error("there is no stage to work on");
+	const { room } = layOut(box.width, box.height);
+	const { x, y, w, h } = ROOM.screen;
+	return {
+		x: box.x + room.x + (x + w / 2 - room.left) * room.scale,
+		y: box.y + room.y + (y + h / 2 - room.top) * room.scale,
+	};
+}
 
 export const barButton = (page: Page, name: RegExp): Locator =>
 	page.locator("#game").getByRole("button", { name }).first();

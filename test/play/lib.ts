@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import type { Browser, CDPSession, Locator, Page } from "playwright";
 import { build, type Plugin, type Rollup } from "vite";
+import { layOut } from "../../src/client/draw/layout.ts";
 import type { ShiftId, WorldView } from "../../src/shared/contract.ts";
 import { insideThePage } from "./inside.ts";
 
@@ -245,8 +246,8 @@ export interface Look {
 }
 
 /** What is on screen now. Every guess about how the game names things is in here. */
-export const look = (page: Page): Promise<Look> =>
-	page.evaluate(() => {
+export async function look(page: Page): Promise<Look> {
+	const { stage, ...now } = await page.evaluate(() => {
 		window.tester.listen();
 		const world = window.mummy;
 		const visible = (element: Element): boolean =>
@@ -275,24 +276,10 @@ export const look = (page: Page): Promise<Look> =>
 		const told = over.map((text) => names.find((name) => text.includes(name))).filter(Boolean);
 		const screen = told.at(-1) ?? (view ? (view.trapped ? "scroll" : "play") : "unknown");
 
-		// The two panels sit side by side, or street above room on a tall window.
-		const stage = document.querySelector("#stage")?.getBoundingClientRect();
-		const place = (panel: "street" | "room", x: number, y: number): { x: number; y: number } => {
-			if (!stage) return { x: 0, y: 0 };
-			const tall = stage.height > stage.width;
-			const fit = tall
-				? Math.min(stage.width / 760, stage.height / (620 + 620 * (760 / 520)))
-				: Math.min(stage.width / 1280, stage.height / 620);
-			if (tall) {
-				const roomFit = (fit * 760) / 520;
-				return panel === "street"
-					? { x: stage.left + x * fit, y: stage.top + y * fit }
-					: { x: stage.left + x * roomFit, y: stage.top + 620 * fit + y * roomFit };
-			}
-			const left = stage.left + (stage.width - 1280 * fit) / 2 + (panel === "room" ? 760 * fit : 0);
-			const top = stage.top + (stage.height - 620 * fit) / 2;
-			return { x: left + x * fit, y: top + y * fit };
-		};
+		const box = document.querySelector("#stage")?.getBoundingClientRect();
+		const stage = box
+			? { left: box.left, top: box.top, width: box.width, height: box.height }
+			: null;
 		const scene = world?.scene;
 		const intruders = (scene?.actors ?? [])
 			.filter((actor) => actor.state === "intruding" || actor.state === "tugging")
@@ -347,8 +334,18 @@ export const look = (page: Page): Promise<Look> =>
 				events,
 				words,
 			].join("|"),
+			stage,
 		};
 	});
+	if (!stage) return now;
+	// The game's own layout knows where each panel is and how far it is zoomed.
+	const { room } = layOut(stage.width, stage.height);
+	const onPage = ({ x, y }: Spot): Spot => ({
+		x: stage.left + room.x + (x - room.left) * room.scale,
+		y: stage.top + room.y + (y - room.top) * room.scale,
+	});
+	return { ...now, intruders: now.intruders.map((who) => ({ ...who, ...onPage(who) })) };
+}
 
 /** Waits for something to be true, and says clearly what was there instead if it never is. */
 export async function until(
