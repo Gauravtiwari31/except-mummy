@@ -60,7 +60,7 @@ Five evenings, Monday to Friday, each with its own place, deadline and people wh
 
 | | Never fixes the rule | Fixes it once | Careful |
 |---|---|---|---|
-| Monday | 34% | 71% | 99% |
+| Monday | 25% | 67% | 98% |
 | Tuesday | 26% | 73% | 90% |
 | Wednesday | 37% | 67% | 100% |
 | Thursday | 24% | 76% | 99% |
