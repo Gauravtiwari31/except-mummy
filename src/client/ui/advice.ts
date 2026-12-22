@@ -1,7 +1,6 @@
 import type { ShiftResult } from "../../shared/contract.ts";
+import { TUNING } from "../world/tuning.ts";
 import { matchedWords } from "../world/words.ts";
-
-const CALL_COSTS = 9;
 
 /** The one change to the rule that would have helped most. Used after a lost evening. */
 export function adviceFor({ rule, shift, log }: Pick<ShiftResult, "rule" | "shift" | "log">): string {
@@ -10,7 +9,7 @@ export function adviceFor({ rule, shift, log }: Pick<ShiftResult, "rule" | "shif
 	const junk = log.letIn.filter((ping) => ping.truth !== "vip");
 	const lostToJunk = (log.interruptionMinutes ?? 0) + log.scrollMinutes;
 	const turnedAway = log.missedVips.at(-1);
-	if (turnedAway && (junk.length === 0 || log.callsTaken * CALL_COSTS >= lostToJunk)) {
+	if (turnedAway && (junk.length === 0 || log.callsTaken * TUNING.call.minutes >= lostToJunk)) {
 		const vip = shift.vips.find(({ id }) => id === turnedAway.vip) ?? shift.vips[0];
 		const name = vip?.name.split(",")[0] ?? turnedAway.from;
 		return `He turned ${name} away. Say in the rule that ${name} may always come in.`;

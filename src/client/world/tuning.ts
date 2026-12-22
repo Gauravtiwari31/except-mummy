@@ -18,7 +18,7 @@ export const TUNING = {
 	/** Junk that gets inside takes two minutes from you on the spot. */
 	intruder: { walk: 2.5, tug: 2.6, minutes: 2 },
 	vip: { stay: 0.9, chaiSeconds: 8, work: 0.08, minutes: 5 },
-	call: { after: 10, lasts: 3, minutes: 9 },
+	call: { after: 10, lasts: 3, minutes: 13 },
 	scroll: { minutesPerSecond: 2.2, hold: 1.2, dodgeAt: 0.4, dodges: [1, 2, 3], peace: 1.5 },
 	/** Seconds of quiet before the Algorithm steps in. */
 	waveRest: 0.9,
