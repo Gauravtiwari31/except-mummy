@@ -212,10 +212,13 @@ export interface Spot {
 }
 export interface Look {
 	screen: ScreenName | "unknown";
+	/** Seconds on the game's own clock, which a tool may have sped up. */
+	time: number;
 	view: WorldView | null;
 	/** Junk inside the room, and where it is on the page. */
 	intruders: ({ id: string; state: string } & Spot)[];
-	door: { phase: string; vip: boolean; letIn: boolean | null } | null;
+	door: { phase: string; id: string; vip: boolean; letIn: boolean | null } | null;
+	log: { trapped: number; calls: number; letIn: number; keptOut: number } | null;
 	trap: ({ hold: number; dodgesLeft: number; mustRelease: boolean } & Spot) | null;
 	events: number;
 	/** Changes whenever something a player could notice changes. */
@@ -282,6 +285,7 @@ export const look = (page: Page): Promise<Look> =>
 		const door = scene
 			? {
 					phase: scene.door.phase,
+					id: scene.door.actor?.ping.id ?? "",
 					vip: scene.door.actor?.ping.truth === "vip",
 					letIn: scene.door.letIn,
 				}
@@ -296,11 +300,21 @@ export const look = (page: Page): Promise<Look> =>
 						y: stage.top + scene.trap.spot.y * stage.height,
 					}
 				: null;
+		const log = world
+			? {
+					trapped: world.log.timesTrapped,
+					calls: world.log.callsTaken,
+					letIn: world.log.letIn.length,
+					keptOut: world.log.keptOut.length,
+				}
+			: null;
 		const events = window.tester.events.length;
 		const words = document.body.innerText.replace(/\s+/g, " ").slice(0, 600);
 		return {
 			screen: screen as Look["screen"],
+			time: performance.now() / 1000,
 			view,
+			log,
 			intruders,
 			door,
 			trap,
